@@ -321,10 +321,16 @@ export function Projects() {
 
         <div className="mt-10 grid gap-px overflow-hidden rounded-3xl border border-white/8 bg-white/6 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: 'Total projects', value: PROJECT_INVENTORY.total },
-            { label: 'Live deployments', value: PROJECT_INVENTORY.live },
-            { label: 'In progress', value: PROJECT_INVENTORY.inProgress },
-            { label: 'Domains covered', value: PROJECT_INVENTORY.domainsCovered },
+            { label: 'Total projects', value: projects.length },
+            {
+              label: 'Live deployments',
+              value: projects.filter((p) => /complete|live|shipped/i.test(p.status)).length,
+            },
+            {
+              label: 'In progress',
+              value: projects.filter((p) => !/complete|live|shipped/i.test(p.status)).length,
+            },
+            { label: 'Domains covered', value: new Set(projects.map((p) => p.domain)).size },
           ].map((stat, idx) => (
             <StaggerCard key={stat.label} index={idx} columns={4} className="bg-ink-2 p-6 sm:p-7">
               <div className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">{stat.value}</div>

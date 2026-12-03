@@ -28,6 +28,8 @@ export interface EventRecord {
   time: string;
   location: string;
   extras?: string[];
+  /** Whether the event is still ahead of us — derived from `starts_at` in the DB. */
+  timing?: 'upcoming' | 'archived';
 }
 
 export interface HallOfFameItem {

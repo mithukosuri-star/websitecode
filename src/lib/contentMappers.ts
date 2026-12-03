@@ -26,6 +26,8 @@ export function mapEvent(row: Row): EventRecord {
     time: formatEventTime(row.starts_at),
     location: asString(row.location, 'BBIT'),
     extras: asArray<string>(row.extras),
+    // Computed once here rather than during render, so the view stays pure.
+    timing: Date.parse(asString(row.starts_at)) > Date.now() ? 'upcoming' : 'archived',
   };
 }
 

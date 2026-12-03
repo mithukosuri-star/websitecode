@@ -18,6 +18,12 @@ export function Events() {
     map: mapEvent,
   });
 
+  // Headline counters follow whatever the dashboard has published.
+  const eventStats = useMemo(() => {
+    const upcoming = events.filter((e) => e.timing === 'upcoming').length;
+    return { total: events.length, upcoming };
+  }, [events]);
+
   const reduced = usePrefersReducedMotion();
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Array<HTMLElement | null>>([]);
@@ -48,7 +54,7 @@ export function Events() {
   const filteredEvents = useMemo(() => {
     if (kindFilter === 'All') return events;
     return events.filter((ev) => ev.kind === kindFilter);
-  }, [kindFilter]);
+  }, [events, kindFilter]);
 
   const currentEvent = events[active] ?? events[0];
 
@@ -67,10 +73,10 @@ export function Events() {
           <Reveal delay={0.15} className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 font-mono-tech text-[11px] tracking-[0.2em] text-white/70 uppercase">
               <Calendar className="h-3.5 w-3.5 text-violet" />
-              {EVENTS_META.archives} archive records
+              {eventStats.total} archive records
             </span>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 font-mono-tech text-[11px] tracking-[0.2em] text-white/70 uppercase">
-              {EVENTS_META.active} active · {EVENTS_META.queued} queued
+              {eventStats.upcoming} upcoming · {eventStats.total - eventStats.upcoming} archived
             </span>
           </Reveal>
         </div>
