@@ -33,12 +33,25 @@ export function usePublicContent<T>(
     if (!isSupabaseConfigured) return;
     let cancelled = false;
 
-    async function load() {
+    async function fetchRows() {
       let query = publicClient.from(table).select(select);
       if (order) query = query.order(order, { ascending });
       if (limit) query = query.limit(limit);
+      return query;
+    }
 
-      const { data: rows, error } = await query;
+    async function load() {
+      let result = await fetchRows();
+
+      // A single retry absorbs transient mobile/edge network blips, which
+      // would otherwise silently leave the static fallback on screen.
+      if (result.error && !cancelled) {
+        await new Promise((resolve) => window.setTimeout(resolve, 600));
+        if (cancelled) return;
+        result = await fetchRows();
+      }
+
+      const { data: rows, error } = result;
       if (cancelled) return;
 
       if (error || !rows || rows.length === 0) {
