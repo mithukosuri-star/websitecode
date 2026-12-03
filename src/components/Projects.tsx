@@ -15,7 +15,18 @@ import { SegmentedProgress, ShimmerButton, SpotlightCard } from './ui/Watermelon
  * steps, status chips) adapted into a build-pipeline panel for the club's
  * featured open-source project, replacing a static tech-stack bar.
  */
-function PipelinePanel({ project }: { project: ProjectItem }) {
+
+/**
+ * Archive code shown as `#PX-00n`. Database rows carry a UUID, so derive a
+ * stable display code from the project's position in the list instead.
+ */
+function projectCode(project: ProjectItem, index: number): string {
+  if (/^PX-\d+$/i.test(project.id)) return project.id.toUpperCase();
+  if (/^[0-9a-f-]{24,}$/i.test(project.id)) return `PX-${String(index + 1).padStart(3, '0')}`;
+  return project.id;
+}
+
+function PipelinePanel({ project, index }: { project: ProjectItem; index: number }) {
   const [copied, setCopied] = useState(false);
 
   const copyClone = async () => {
@@ -32,7 +43,7 @@ function PipelinePanel({ project }: { project: ProjectItem }) {
     <SpotlightCard className="p-6 sm:p-8" glowColor="rgba(43, 92, 250, 0.14)">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="font-mono-tech text-[10.5px] tracking-[0.24em] text-white/45 uppercase">
-          Build pipeline · #{project.id}
+          Build pipeline · #{projectCode(project, index)}
         </span>
         <button
           type="button"
@@ -202,7 +213,7 @@ export function Projects() {
                 <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-transparent" />
                 <div className="absolute top-6 left-6 flex items-center gap-2">
                   <span className="rounded-full border border-white/15 bg-ink/75 px-3.5 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-white/85 uppercase backdrop-blur-md">
-                    #{project.id}
+                    #{projectCode(project, 0)}
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-violet/40 bg-violet/15 px-3.5 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-violet-soft uppercase backdrop-blur-md">
                     <CheckCircle2 className="h-3 w-3" />
@@ -242,7 +253,7 @@ export function Projects() {
                 <div className="absolute inset-0 bg-gradient-to-t from-ink-2 via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-transparent lg:to-ink-2" />
                 <div className="absolute top-5 left-5 flex items-center gap-2">
                   <span className="rounded-full border border-white/15 bg-ink/75 px-3 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-white/80 uppercase backdrop-blur-md">
-                    #{project.id}
+                    #{projectCode(project, 0)}
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-violet/40 bg-violet/15 px-3 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-violet-soft uppercase backdrop-blur-md">
                     <CheckCircle2 className="h-3 w-3" />
@@ -314,7 +325,7 @@ export function Projects() {
             </div>
 
             <div className="lg:col-span-5">
-              <PipelinePanel project={project} />
+              <PipelinePanel project={project} index={0} />
             </div>
           </Reveal>
         </div>
@@ -344,7 +355,9 @@ export function Projects() {
             <div className="font-mono-tech text-[10px] tracking-[0.26em] text-violet-soft uppercase">
               {PROJECT_INVENTORY.endNote}
             </div>
-            <p className="mt-1 text-sm text-mist">Have a build in progress? Ship it with the club and claim slot #PX-002.</p>
+            <p className="mt-1 text-sm text-mist">
+              Have a build in progress? Ship it with the club and claim the next archive slot.
+            </p>
           </div>
           <ShimmerButton variant="violet" size="sm" onClick={() => openJoin()}>
             Build with us

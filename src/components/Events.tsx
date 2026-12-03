@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
 import { Calendar, ChevronDown, Clock, MapPin, Trophy } from 'lucide-react';
-import { EVENTS as STATIC_EVENTS, EVENTS_META, HALL_OF_FAME, CLUB, type EventRecord } from '../data/clubData';
+import { EVENTS as STATIC_EVENTS, HALL_OF_FAME, CLUB, type EventRecord } from '../data/clubData';
 import { usePublicContent } from '../lib/usePublicContent';
 import { mapEvent } from '../lib/contentMappers';
 import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
@@ -83,7 +83,9 @@ export function Events() {
 
         <Reveal delay={0.2}>
           <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-mist">
-            {EVENTS_META.note} Join us at our next gathering — register early to secure your spot.
+            {eventStats.upcoming > 0
+              ? `${eventStats.upcoming} gathering${eventStats.upcoming === 1 ? '' : 's'} still ahead — register early to secure your spot.`
+              : 'No upcoming events seeded — the next gathering is TBA. Join us at our next gathering — register early to secure your spot.'}
           </p>
         </Reveal>
 
@@ -107,7 +109,7 @@ export function Events() {
               <div className="flex items-center justify-between font-mono-tech text-[10px] tracking-[0.26em] text-white/45 uppercase">
                 <span>Active Milestone</span>
                 <span className="text-violet-soft">
-                  0{active + 1} / 0{events.length}
+                  {String(active + 1).padStart(2, '0')} / {String(events.length).padStart(2, '0')}
                 </span>
               </div>
               <AnimatePresence mode="wait">
