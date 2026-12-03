@@ -68,7 +68,7 @@ export function Join() {
             <Reveal delay={0.15}>
               <p className="mt-6 max-w-md text-[15px] leading-relaxed text-mist">
                 From beginners writing their first line of code to competitive programmers chasing national
-                rankings — everyone belongs here. Take the vibe check, then claim your spot on the club portal.
+                rankings — everyone belongs here. Take the vibe check, then apply right here — it takes under a minute.
               </p>
             </Reveal>
             <Reveal delay={0.25} className="mt-8 flex flex-wrap items-center gap-3">
