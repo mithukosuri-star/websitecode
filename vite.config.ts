@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from 'vite'
+import type { UserConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -17,9 +18,23 @@ export default defineConfig(async ({ mode }) => {
     processEnvDefines[`process.env.${key}`] = JSON.stringify(value);
   }
 
-  return {
+  const config: UserConfig = {
     plugins,
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     define: processEnvDefines,
+    server: {
+      // Bind on all interfaces and accept proxied preview hosts. Vite already
+      // serves index.html for unknown paths, so /admin/projects survives reloads.
+      host: '0.0.0.0',
+      port: 5173,
+      strictPort: false,
+      allowedHosts: true,
+    },
+    preview: {
+      host: '0.0.0.0',
+      allowedHosts: true,
+    },
   };
+
+  return config;
 })

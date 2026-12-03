@@ -23,3 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 .vite-source-tags.js
+
+# Local environment (contains the public Supabase URL + anon key)
+.env
+.env.local
+*.tmp
