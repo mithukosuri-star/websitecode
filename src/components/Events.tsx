@@ -64,7 +64,10 @@ export function Events() {
     return events.filter((ev) => ev.kind === kindFilter);
   }, [events, kindFilter]);
 
-  const currentEvent = events[active] ?? events[0];
+  // Live data replaces the bundled archive after load, so the selected index
+  // can point past the end of the shorter list. Clamp it for rendering.
+  const activeIndex = Math.min(active, Math.max(0, events.length - 1));
+  const currentEvent = events[activeIndex];
 
   return (
     <section id="events" className="relative border-b border-white/6 py-24 sm:py-32 lg:py-40">
@@ -117,7 +120,8 @@ export function Events() {
               <div className="flex items-center justify-between font-mono-tech text-[10px] tracking-[0.26em] text-white/45 uppercase">
                 <span>Active Milestone</span>
                 <span className="text-violet-soft">
-                  {String(active + 1).padStart(2, '0')} / {String(events.length).padStart(2, '0')}
+                  {String(events.length ? activeIndex + 1 : 0).padStart(2, '0')} /{' '}
+                  {String(events.length).padStart(2, '0')}
                 </span>
               </div>
               <AnimatePresence mode="wait">
@@ -158,8 +162,8 @@ export function Events() {
 
               <div className="mt-6 space-y-1.5 border-t border-white/8 pt-5">
                 {events.map((ev, idx) => {
-                  const passed = idx <= active;
-                  const isActive = idx === active;
+                  const passed = idx <= activeIndex;
+                  const isActive = idx === activeIndex;
                   return (
                     <button
                       key={ev.id}
@@ -209,7 +213,7 @@ export function Events() {
             <div className="space-y-6">
               {filteredEvents.map((ev) => {
                 const idx = events.findIndex((e) => e.id === ev.id);
-                const passed = idx <= active;
+                const passed = idx <= activeIndex;
                 const tooLong = ev.description.length > 175;
                 const isOpen = !!expanded[ev.id];
                 return (
@@ -224,7 +228,7 @@ export function Events() {
                     transition={{ duration: 0.75, delay: idx * 0.06, ease: EASE_OUT_EXPO }}
                     onMouseEnter={() => setActive(idx)}
                     className={`group relative rounded-3xl border p-6 transition-colors duration-500 sm:p-8 ${
-                      idx === active ? 'border-violet/40 bg-ink-2' : 'border-white/8 bg-ink-2/60 hover:border-white/18'
+                      idx === activeIndex ? 'border-violet/40 bg-ink-2' : 'border-white/8 bg-ink-2/60 hover:border-white/18'
                     }`}
                   >
                     <span
