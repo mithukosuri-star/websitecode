@@ -25,8 +25,17 @@ const env = Object.fromEntries(
 
 const URL_ = env.VITE_SUPABASE_URL;
 const ANON = env.VITE_SUPABASE_ANON_KEY;
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@coderclubbbit.dev';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'CoderClub@BBIT2026';
+// Credentials are never committed. Export them before running:
+//   ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run test:admin
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
+  console.error(
+    'Missing credentials. Run as:\n' +
+      '  ADMIN_EMAIL=<admin email> ADMIN_PASSWORD=<password> npm run test:admin'
+  );
+  process.exit(1);
+}
 
 let passed = 0;
 let failed = 0;

@@ -67,6 +67,8 @@ function JoinDialogPanel({
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [succeeded, setSucceeded] = useState(false);
+  // Honeypot: real people never see or fill this field.
+  const [honey, setHoney] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -97,6 +99,12 @@ function JoinDialogPanel({
     setServerError(null);
     setErrors(valid);
     if (Object.keys(valid).length > 0) return;
+
+    if (honey.trim()) {
+      // Silently accept so bots get no signal, but store nothing.
+      setSucceeded(true);
+      return;
+    }
 
     if (!isSupabaseConfigured) {
       setServerError(
@@ -356,6 +364,19 @@ function JoinDialogPanel({
                         maxLength={1000}
                       />
                     </label>
+
+                    {/* Honeypot — hidden from humans and assistive tech */}
+                    <div aria-hidden="true" className="absolute left-[-9999px] h-0 w-0 overflow-hidden">
+                      <label htmlFor="join-website">Website</label>
+                      <input
+                        id="join-website"
+                        type="text"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={honey}
+                        onChange={(e) => setHoney(e.target.value)}
+                      />
+                    </div>
 
                     {serverError && (
                       <p

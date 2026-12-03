@@ -5,14 +5,17 @@ import {
   AMBIENT_CONSTELLATION_DOTS,
   CLUB,
   CONSTELLATION_NODES,
-  DOMAIN_LEADS,
+  DOMAIN_LEADS as STATIC_DOMAIN_LEADS,
   EXECUTION_DIVISIONS,
   FACULTY_MENTORS,
-  LEADERSHIP,
+  LEADERSHIP as STATIC_LEADERSHIP,
   type ConstellationNode,
   type TeamPerson,
 } from '../data/clubData';
 import { getInitials, usePrefersReducedMotion } from '../lib/utils';
+import { usePublicContent } from '../lib/usePublicContent';
+import { mapMember } from '../lib/contentMappers';
+import type { PublicMember } from '../lib/publicQueries';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
 import { FluidTabs } from './ui/WatermelonPrimitives';
 
@@ -66,6 +69,25 @@ const GROUP_COLOR: Record<ConstellationNode['group'], string> = {
 
 export function Team() {
   const reduced = usePrefersReducedMotion();
+
+  // Live roster from the admin dashboard; falls back to the bundled list.
+  const { data: roster } = usePublicContent<PublicMember>('members', [
+    ...(STATIC_LEADERSHIP as PublicMember[]),
+    ...(STATIC_DOMAIN_LEADS as PublicMember[]),
+  ], {
+    order: 'sort_order',
+    ascending: true,
+    map: mapMember,
+  });
+
+  const LEADERSHIP = useMemo(
+    () => roster.filter((person) => person.group === 'Leadership'),
+    [roster]
+  );
+  const DOMAIN_LEADS = useMemo(
+    () => roster.filter((person) => person.group === 'Domain leads'),
+    [roster]
+  );
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const [selectedId, setSelectedId] = useState('akash');
   const [filter, setFilter] = useState<(typeof FILTER_GROUPS)[number]>('All');

@@ -34,6 +34,18 @@ export default defineConfig(async ({ mode }) => {
       host: '0.0.0.0',
       allowedHosts: true,
     },
+    build: {
+      rollupOptions: {
+        output: {
+          // Split the heavy 3D runtime and the animation library out of the
+          // entry chunk so the first paint is not blocked by WebGL code.
+          manualChunks: {
+            three: ['three'],
+            motion: ['framer-motion'],
+          },
+        },
+      },
+    },
   };
 
   return config;

@@ -2,7 +2,9 @@ import { useRef } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { ArrowUpRight, Calendar, CheckCircle2, CodeXml, Copy, Users } from 'lucide-react';
 import { useState } from 'react';
-import { CLUB, PROJECTS, PROJECT_INVENTORY } from '../data/clubData';
+import { CLUB, PROJECTS as STATIC_PROJECTS, PROJECT_INVENTORY, type ProjectItem } from '../data/clubData';
+import { usePublicContent } from '../lib/usePublicContent';
+import { mapProject } from '../lib/contentMappers';
 import { useJoinDialog } from '../lib/joinDialog';
 import { useIsMobile, usePrefersReducedMotion } from '../lib/utils';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
@@ -13,7 +15,7 @@ import { SegmentedProgress, ShimmerButton, SpotlightCard } from './ui/Watermelon
  * steps, status chips) adapted into a build-pipeline panel for the club's
  * featured open-source project, replacing a static tech-stack bar.
  */
-function PipelinePanel({ project }: { project: (typeof PROJECTS)[number] }) {
+function PipelinePanel({ project }: { project: ProjectItem }) {
   const [copied, setCopied] = useState(false);
 
   const copyClone = async () => {
@@ -83,10 +85,15 @@ function PipelinePanel({ project }: { project: (typeof PROJECTS)[number] }) {
 
 export function Projects() {
   const { openJoin } = useJoinDialog();
+  const { data: projects } = usePublicContent<ProjectItem>('projects', STATIC_PROJECTS, {
+    order: 'sort_order',
+    ascending: true,
+    map: mapProject,
+  });
   const reduced = usePrefersReducedMotion();
   const isMobile = useIsMobile(768);
   const allowParallax = !reduced && !isMobile;
-  const project = PROJECTS[0];
+  const project = projects[0] ?? STATIC_PROJECTS[0];
 
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start start', 'end end'] });

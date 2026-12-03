@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Check, Copy, Globe, MapPin, Send } from 'lucide-react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Loader2 } from 'lucide-react';
 import { CLUB } from '../data/clubData';
+import { publicClient, publicErrorMessage, isSupabaseConfigured } from '../lib/supabasePublic';
 import { Eyebrow, Reveal, WordReveal } from './ui/Reveal';
 import { ShimmerButton } from './ui/WatermelonPrimitives';
 
@@ -10,6 +11,11 @@ export function Contact() {
   const [name, setName] = useState('');
   const [handle, setHandle] = useState('');
   const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Honeypot: hidden from humans, filled only by bots.
+  const [honey, setHoney] = useState('');
 
   const copyEmail = async () => {
     try {
@@ -21,11 +27,41 @@ export function Contact() {
     }
   };
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const subject = encodeURIComponent(name ? `Hello from ${name} — Coders' Club BBIT` : "Hello Coders' Club BBIT");
-    const body = encodeURIComponent(`${message}\n\n— ${name || 'A fellow builder'}${handle ? `\n${handle}` : ''}`);
-    window.location.href = `mailto:${CLUB.email}?subject=${subject}&body=${body}`;
+    setError(null);
+    if (!message.trim()) {
+      setError('Please write a message first.');
+      return;
+    }
+    if (honey.trim()) {
+      // Silently accept so bots get no signal, but store nothing.
+      setSent(true);
+      return;
+    }
+    if (!isSupabaseConfigured) {
+      setError(`Messages are temporarily unavailable. Please email ${CLUB.email} directly.`);
+      return;
+    }
+
+    setSending(true);
+    // RLS forces status = 'new'; the admin inbox picks it up immediately.
+    const { error: insertError } = await publicClient.from('contact_messages').insert({
+      name: name.trim(),
+      handle: handle.trim(),
+      message: message.trim(),
+      source: 'website',
+    });
+    setSending(false);
+
+    if (insertError) {
+      setError(publicErrorMessage(insertError, 'We could not send your message.'));
+      return;
+    }
+    setSent(true);
+    setName('');
+    setHandle('');
+    setMessage('');
   };
 
   return (
@@ -110,7 +146,7 @@ export function Contact() {
             >
               <span className="font-mono-tech text-[11px] tracking-[0.28em] text-mist uppercase">Send a message</span>
               <p className="mt-3 text-sm leading-relaxed text-mist">
-                Write to the club directly — this opens your default mail client pre-addressed to the team.
+                Write to the club directly — it lands in the team&apos;s inbox and we reply by email.
               </p>
               <form onSubmit={onSubmit} className="mt-6 space-y-4">
                 <div>
@@ -159,10 +195,66 @@ export function Contact() {
                     className="mt-2 w-full resize-none rounded-xl border border-white/10 bg-ink px-4 py-3 text-sm text-white placeholder:text-white/25 focus:border-violet/60 focus:outline-none"
                   />
                 </div>
-                <ShimmerButton type="submit" variant="primary" size="md" className="w-full">
-                  Compose email
-                  <Send className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
-                </ShimmerButton>
+                {/* Honeypot — hidden from humans and assistive tech */}
+                <div aria-hidden="true" className="absolute left-[-9999px] h-0 w-0 overflow-hidden">
+                  <label htmlFor="contact-website">Website</label>
+                  <input
+                    id="contact-website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honey}
+                    onChange={(e) => setHoney(e.target.value)}
+                  />
+                </div>
+
+                {error && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-[#ef4444]/35 bg-[#ef4444]/10 px-3.5 py-2.5 text-[12px] leading-relaxed text-[#ff9a9a]"
+                  >
+                    {error}
+                  </p>
+                )}
+
+                {sent ? (
+                  <div className="flex items-start gap-3 rounded-xl border border-[#3ecf8e]/30 bg-[#3ecf8e]/10 px-3.5 py-3">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#7ce8b4]" />
+                    <div>
+                      <p className="text-[12.5px] font-medium text-white">Message sent.</p>
+                      <p className="mt-0.5 text-[11.5px] leading-relaxed text-white/50">
+                        It landed in the club inbox — we will reply by email.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setSent(false)}
+                        className="mt-2 font-mono-tech text-[10px] tracking-[0.16em] text-violet-soft uppercase hover:text-white"
+                      >
+                        Send another
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <ShimmerButton
+                    type="submit"
+                    variant="primary"
+                    size="md"
+                    className="w-full"
+                    disabled={sending}
+                  >
+                    {sending ? (
+                      <>
+                        Sending
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      </>
+                    ) : (
+                      <>
+                        Send message
+                        <Send className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
+                      </>
+                    )}
+                  </ShimmerButton>
+                )}
               </form>
             </Reveal>
           </div>

@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
 import { Calendar, ChevronDown, Clock, MapPin, Trophy } from 'lucide-react';
-import { EVENTS, EVENTS_META, HALL_OF_FAME, CLUB } from '../data/clubData';
+import { EVENTS as STATIC_EVENTS, EVENTS_META, HALL_OF_FAME, CLUB, type EventRecord } from '../data/clubData';
+import { usePublicContent } from '../lib/usePublicContent';
+import { mapEvent } from '../lib/contentMappers';
 import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
 import { FluidTabs } from './ui/WatermelonPrimitives';
@@ -9,6 +11,13 @@ import { FluidTabs } from './ui/WatermelonPrimitives';
 const KIND_FILTERS = ['All', 'Weekly class', 'College seminar'] as const;
 
 export function Events() {
+  // Live events from the admin dashboard, with the bundled archive as fallback.
+  const { data: events } = usePublicContent<EventRecord>('events', STATIC_EVENTS, {
+    order: 'starts_at',
+    ascending: false,
+    map: mapEvent,
+  });
+
   const reduced = usePrefersReducedMotion();
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Array<HTMLElement | null>>([]);
@@ -23,7 +32,7 @@ export function Events() {
   const smoothProgress = useSpring(scrollYProgress, { stiffness: 160, damping: 28, restDelta: 0.001 });
 
   scrollYProgress.on('change', (v) => {
-    const idx = Math.min(EVENTS.length - 1, Math.max(0, Math.floor(v * EVENTS.length)));
+    const idx = Math.min(events.length - 1, Math.max(0, Math.floor(v * events.length)));
     setActive(idx);
   });
 
@@ -37,11 +46,11 @@ export function Events() {
   };
 
   const filteredEvents = useMemo(() => {
-    if (kindFilter === 'All') return EVENTS;
-    return EVENTS.filter((ev) => ev.kind === kindFilter);
+    if (kindFilter === 'All') return events;
+    return events.filter((ev) => ev.kind === kindFilter);
   }, [kindFilter]);
 
-  const currentEvent = EVENTS[active] ?? EVENTS[0];
+  const currentEvent = events[active] ?? events[0];
 
   return (
     <section id="events" className="relative border-b border-white/6 py-24 sm:py-32 lg:py-40">
@@ -79,7 +88,7 @@ export function Events() {
             tabs={KIND_FILTERS.map((k) => ({
               id: k,
               label: k,
-              count: k === 'All' ? EVENTS.length : EVENTS.filter((e) => e.kind === k).length,
+              count: k === 'All' ? events.length : events.filter((e) => e.kind === k).length,
             }))}
             activeId={kindFilter}
             onChange={(id) => setKindFilter(id as (typeof KIND_FILTERS)[number])}
@@ -92,7 +101,7 @@ export function Events() {
               <div className="flex items-center justify-between font-mono-tech text-[10px] tracking-[0.26em] text-white/45 uppercase">
                 <span>Active Milestone</span>
                 <span className="text-violet-soft">
-                  0{active + 1} / 0{EVENTS.length}
+                  0{active + 1} / 0{events.length}
                 </span>
               </div>
               <AnimatePresence mode="wait">
@@ -122,7 +131,7 @@ export function Events() {
               </AnimatePresence>
 
               <div className="mt-6 space-y-1.5 border-t border-white/8 pt-5">
-                {EVENTS.map((ev, idx) => {
+                {events.map((ev, idx) => {
                   const passed = idx <= active;
                   const isActive = idx === active;
                   return (
@@ -173,7 +182,7 @@ export function Events() {
             />
             <div className="space-y-6">
               {filteredEvents.map((ev) => {
-                const idx = EVENTS.findIndex((e) => e.id === ev.id);
+                const idx = events.findIndex((e) => e.id === ev.id);
                 const passed = idx <= active;
                 const tooLong = ev.description.length > 175;
                 const isOpen = !!expanded[ev.id];
