@@ -1,0 +1,220 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #07060b;
+  --color-ink-2: #0d0a14;
+  --color-ink-3: #161019;
+  --color-violet: #9b6dff;
+  --color-violet-soft: #c4a8ff;
+  --color-electric: #2b5cfa;
+  --color-mist: #a79fb8;
+  --color-terminal: #3ecf8e;
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Inter Tight", "Inter", system-ui, sans-serif;
+  --font-editorial: "Instrument Serif", Georgia, serif;
+  --font-mono-tech: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #07060b;
+  color: #ffffff;
+  color-scheme: dark;
+}
+
+body {
+  background-color: #07060b;
+  color: #ffffff;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(155, 109, 255, 0.35);
+  color: #ffffff;
+}
+
+/* Accessible high-contrast keyboard focus rings */
+:focus-visible {
+  outline: 2px solid rgba(196, 168, 255, 0.85);
+  outline-offset: 2px;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono-tech);
+}
+
+.text-gradient {
+  color: transparent;
+  background: linear-gradient(100deg, #ffffff, #c4a8ff 42%, #9b6dff 70%, #6d8dff);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.text-gradient-word {
+  color: transparent;
+  background: linear-gradient(120deg, #d8c6ff, #a57dff 55%, #7b7bff);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.glass {
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  background: linear-gradient(160deg, rgba(155, 109, 255, 0.08), rgba(22, 16, 25, 0.58) 45%, rgba(7, 6, 11, 0.78));
+  border: 1px solid rgba(155, 109, 255, 0.16);
+}
+
+/* Watermelon UI tactile surface adaptation — dark obsidian specular bevel */
+.glass-tactile {
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  background: linear-gradient(180deg, rgba(22, 17, 34, 0.88), rgba(10, 8, 17, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.icon-bevel {
+  background: linear-gradient(180deg, rgba(155, 109, 255, 0.18), rgba(13, 10, 20, 0.92));
+  border: 1px solid rgba(155, 109, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 4px 14px rgba(155, 109, 255, 0.12);
+}
+
+.bg-dots {
+  background-image: radial-gradient(rgba(155, 109, 255, 0.22) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+.bg-grid-lines {
+  background-image:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.036) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.036) 1px, transparent 1px);
+  background-size: 96px 96px;
+}
+
+.noise::after {
+  content: "";
+  pointer-events: none;
+  z-index: 60;
+  opacity: 0.038;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  position: fixed;
+  inset: 0;
+}
+
+@keyframes pulse-slow {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+.animate-pulse-slow {
+  animation: 6s ease-in-out infinite pulse-slow;
+}
+
+@keyframes caret-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  95% {
+    opacity: 0;
+  }
+}
+
+.animate-caret {
+  animation: 1.1s step-end infinite caret-blink;
+}
+
+@keyframes terminal-scan {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(2200%);
+  }
+}
+
+.terminal-scanline {
+  animation: 7s linear infinite terminal-scan;
+}
+
+@keyframes glitch-shift-a {
+  0%,
+  100% {
+    clip-path: inset(0 0 92%);
+    transform: translate(-1px);
+  }
+  25% {
+    clip-path: inset(38% 0 44%);
+    transform: translate(2px);
+  }
+  50% {
+    clip-path: inset(70% 0 12%);
+    transform: translate(-2px);
+  }
+  75% {
+    clip-path: inset(14% 0 74%);
+    transform: translate(1px);
+  }
+}
+
+.glitch-slice-a {
+  animation: 1.4s steps(2, end) infinite glitch-shift-a;
+}
+
+@keyframes glitch-shift-b {
+  0%,
+  100% {
+    clip-path: inset(84% 0 4%);
+    transform: translate(1px);
+  }
+  35% {
+    clip-path: inset(24% 0 58%);
+    transform: translate(-2px);
+  }
+  65% {
+    clip-path: inset(56% 0 26%);
+    transform: translate(2px, -1px);
+  }
+}
+
+.glitch-slice-b {
+  animation: 1.8s steps(2, end) infinite glitch-shift-b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-pulse-slow,
+  .animate-caret,
+  .terminal-scanline,
+  .glitch-slice-a,
+  .glitch-slice-b {
+    animation: none;
+  }
+}

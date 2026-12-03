@@ -1,0 +1,352 @@
+import { useRef } from 'react';
+import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
+import { ArrowUpRight, Calendar, CheckCircle2, CodeXml, Copy, Users } from 'lucide-react';
+import { useState } from 'react';
+import { CLUB, PROJECTS, PROJECT_INVENTORY } from '../data/clubData';
+import { useIsMobile, usePrefersReducedMotion } from '../lib/utils';
+import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
+import { SegmentedProgress, ShimmerButton, SpotlightCard } from './ui/WatermelonPrimitives';
+
+/**
+ * Reference: Watermelon UI `deployment-card` (segmented progress, pipeline
+ * steps, status chips) adapted into a build-pipeline panel for the club's
+ * featured open-source project, replacing a static tech-stack bar.
+ */
+function PipelinePanel({ project }: { project: (typeof PROJECTS)[number] }) {
+  const [copied, setCopied] = useState(false);
+
+  const copyClone = async () => {
+    try {
+      await navigator.clipboard.writeText(project.cloneCmd);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <SpotlightCard className="p-6 sm:p-8" glowColor="rgba(43, 92, 250, 0.14)">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="font-mono-tech text-[10.5px] tracking-[0.24em] text-white/45 uppercase">
+          Build pipeline · #{project.id}
+        </span>
+        <button
+          type="button"
+          onClick={copyClone}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-ink/70 px-3 py-1.5 font-mono-tech text-[10px] tracking-[0.18em] text-white/65 uppercase transition-colors hover:border-violet/50 hover:text-white"
+        >
+          {copied ? (
+            <>
+              <CheckCircle2 className="h-3 w-3 text-terminal" />
+              <span className="text-terminal">Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy className="h-3 w-3" />
+              <span>git clone</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      <div className="mt-5 space-y-4">
+        {project.pipeline.map((step) => (
+          <div key={step.id} className="rounded-2xl border border-white/8 bg-ink/70 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-medium text-white/90">{step.label}</span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono-tech text-[9.5px] tracking-[0.18em] uppercase ${
+                  step.status === 'verified'
+                    ? 'border border-terminal/35 bg-terminal/10 text-terminal'
+                    : 'border border-violet/35 bg-violet/10 text-violet-soft'
+                }`}
+              >
+                <CheckCircle2 className="h-3 w-3" />
+                {step.status}
+              </span>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-mist">{step.detail}</p>
+            <div className="mt-3 flex items-center gap-3">
+              <SegmentedProgress progress={step.progress} tone={step.status === 'verified' ? 'terminal' : 'violet'} />
+              <span className="shrink-0 font-mono-tech text-[9.5px] tracking-[0.16em] text-white/40 uppercase">
+                {step.metric}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </SpotlightCard>
+  );
+}
+
+export function Projects() {
+  const reduced = usePrefersReducedMotion();
+  const isMobile = useIsMobile(768);
+  const allowParallax = !reduced && !isMobile;
+  const project = PROJECTS[0];
+
+  const sectionRef = useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start start', 'end end'] });
+  const smooth = useSpring(scrollYProgress, { stiffness: 150, damping: 28, restDelta: 0.001 });
+
+  const scale = useTransform(smooth, [0, 1], [0.54, 1]);
+  const fadeOut = useTransform(smooth, [0, 0.62, 0.92], [0.92, 0.55, 0]);
+  const s1 = useTransform(smooth, [0, 1], [1, 2.25]);
+  const s1x = useTransform(smooth, [0, 1], ['0%', '-38%']);
+  const s1y = useTransform(smooth, [0, 1], ['0%', '-34%']);
+  const s2 = useTransform(smooth, [0, 1], [1, 2.65]);
+  const s2x = useTransform(smooth, [0, 1], ['0%', '42%']);
+  const s2y = useTransform(smooth, [0, 1], ['0%', '-30%']);
+  const s3 = useTransform(smooth, [0, 1], [1, 3.05]);
+  const s3x = useTransform(smooth, [0, 1], ['0%', '-44%']);
+  const s3y = useTransform(smooth, [0, 1], ['0%', '36%']);
+  const s4 = useTransform(smooth, [0, 1], [1, 3.35]);
+  const s4x = useTransform(smooth, [0, 1], ['0%', '40%']);
+  const s4y = useTransform(smooth, [0, 1], ['0%', '38%']);
+  const captionOpacity = useTransform(smooth, [0.55, 0.95], [0, 1]);
+  const captionY = useTransform(smooth, [0.55, 0.95], [18, 0]);
+
+  return (
+    <section id="projects" className="relative border-b border-white/6 py-24 sm:py-32 lg:py-40">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{ background: 'radial-gradient(80% 55% at 80% 30%, rgba(43,92,250,0.10) 0%, transparent 70%)' }}
+      />
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+        <Eyebrow index="04">Selected projects</Eyebrow>
+
+        <div className="mt-10 flex flex-col justify-between gap-8 lg:mt-16 lg:flex-row lg:items-end">
+          <h2 className="font-display text-[clamp(2.4rem,5.6vw,5.4rem)] leading-[0.92] font-semibold tracking-[-0.04em] text-white">
+            <WordReveal text="What we’ve" />{' '}
+            <span className="font-editorial text-[1.12em] font-normal text-violet-soft italic">
+              <WordReveal text="built." delay={0.12} />
+            </span>
+          </h2>
+          <Reveal delay={0.15}>
+            <p className="max-w-md text-[15px] leading-relaxed text-mist">
+              Synthesizing complex technical challenges into production-grade solutions. Explore our
+              architectural legacy.
+            </p>
+          </Reveal>
+        </div>
+
+        {allowParallax && (
+          <div ref={sectionRef} className="relative mt-14 h-[195vh]">
+            <div className="sticky top-20 flex h-[78vh] w-full items-center justify-center overflow-hidden rounded-3xl border border-white/10 bg-ink-2">
+              <div aria-hidden="true" className="bg-grid-lines pointer-events-none absolute inset-0 opacity-35" />
+              <motion.div
+                aria-hidden="true"
+                style={{ scale: s1, x: s1x, y: s1y, opacity: fadeOut, willChange: 'transform, opacity' }}
+                className="pointer-events-none absolute top-[8%] left-[7%] h-[25%] w-[24%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
+              >
+                <img src="/images/parallax-3d.jpg" alt="" className="h-full w-full object-cover opacity-80" />
+                <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
+                <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-violet-soft uppercase">
+                  OpenGL Mesh Buffer
+                </span>
+              </motion.div>
+              <motion.div
+                aria-hidden="true"
+                style={{ scale: s2, x: s2x, y: s2y, opacity: fadeOut, willChange: 'transform, opacity' }}
+                className="pointer-events-none absolute top-[10%] right-[7%] h-[24%] w-[24%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
+              >
+                <img src="/images/parallax-code.jpg" alt="" className="h-full w-full object-cover opacity-80" />
+                <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
+                <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-terminal uppercase">
+                  Python 100% · Binary .mef
+                </span>
+              </motion.div>
+              <motion.div
+                aria-hidden="true"
+                style={{ scale: s3, x: s3x, y: s3y, opacity: fadeOut, willChange: 'transform, opacity' }}
+                className="pointer-events-none absolute bottom-[9%] left-[8%] flex h-[23%] w-[24%] flex-col justify-between rounded-2xl border border-violet/25 bg-ink/95 p-4"
+              >
+                <span className="font-mono-tech text-[9.5px] tracking-[0.22em] text-violet-soft uppercase">Pipeline Spec</span>
+                <div className="font-display text-lg font-semibold text-white">Import / Export 3D Pipeline</div>
+                <span className="font-mono-tech text-[9px] tracking-[0.18em] text-white/45 uppercase">
+                  IGI 2: Covert Strike Format
+                </span>
+              </motion.div>
+              <motion.div
+                aria-hidden="true"
+                style={{ scale: s4, x: s4x, y: s4y, opacity: fadeOut, willChange: 'transform, opacity' }}
+                className="pointer-events-none absolute right-[8%] bottom-[10%] h-[24%] w-[23%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
+              >
+                <img src="/images/parallax-uiux.png" alt="" className="h-full w-full object-cover opacity-80" />
+                <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
+                <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-white/80 uppercase">
+                  3D Viewport Inspector
+                </span>
+              </motion.div>
+
+              <motion.div
+                style={{ scale, willChange: 'transform' }}
+                className="relative h-full w-full overflow-hidden rounded-3xl border border-white/15"
+              >
+                <img
+                  src={project.image}
+                  alt="Wireframe render illustrating the IGI2 MEF Viewer project"
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-transparent" />
+                <div className="absolute top-6 left-6 flex items-center gap-2">
+                  <span className="rounded-full border border-white/15 bg-ink/75 px-3.5 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-white/85 uppercase backdrop-blur-md">
+                    #{project.id}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-violet/40 bg-violet/15 px-3.5 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-violet-soft uppercase backdrop-blur-md">
+                    <CheckCircle2 className="h-3 w-3" />
+                    {project.status}
+                  </span>
+                </div>
+                <motion.div
+                  style={{ opacity: captionOpacity, y: captionY }}
+                  className="absolute right-6 bottom-6 left-6 flex flex-wrap items-end justify-between gap-4"
+                >
+                  <div>
+                    <div className="font-mono-tech text-[10.5px] tracking-[0.24em] text-violet-soft uppercase">
+                      {project.year} · {project.domain}
+                    </div>
+                    <div className="mt-1 font-display text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+                      {project.title}
+                    </div>
+                  </div>
+                  <span className="rounded-full border border-white/15 bg-ink/80 px-4 py-2 font-mono-tech text-[10px] tracking-[0.22em] text-white/75 uppercase backdrop-blur-md">
+                    Scroll for architecture & source ↓
+                  </span>
+                </motion.div>
+              </motion.div>
+            </div>
+          </div>
+        )}
+
+        <div className={allowParallax ? 'mt-10' : 'mt-12 lg:mt-16'}>
+          <Reveal className="grid gap-6 lg:grid-cols-12">
+            <div className="overflow-hidden rounded-3xl border border-white/10 bg-ink-2 lg:col-span-7">
+              <div className="relative min-h-[280px] overflow-hidden sm:min-h-[380px]">
+                <img
+                  src={project.image}
+                  alt="Wireframe render illustrating the IGI2 MEF Viewer project"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-1000 hover:scale-[1.03]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-ink-2 via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-transparent lg:to-ink-2" />
+                <div className="absolute top-5 left-5 flex items-center gap-2">
+                  <span className="rounded-full border border-white/15 bg-ink/75 px-3 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-white/80 uppercase backdrop-blur-md">
+                    #{project.id}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-violet/40 bg-violet/15 px-3 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-violet-soft uppercase backdrop-blur-md">
+                    <CheckCircle2 className="h-3 w-3" />
+                    {project.status}
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-col justify-between p-7 sm:p-10">
+                <div>
+                  <div className="flex items-center gap-3 font-mono-tech text-[11px] tracking-[0.24em] text-white/45 uppercase">
+                    <span>{project.year}</span>
+                    <span className="h-1 w-1 rounded-full bg-white/30" />
+                    <span>{project.domain}</span>
+                  </div>
+                  <h3 className="mt-5 font-display text-3xl leading-tight font-semibold tracking-tight text-white sm:text-4xl">
+                    {project.title}
+                  </h3>
+                  <p className="mt-4 text-[15px] leading-relaxed text-mist">{project.summary}</p>
+
+                  <div className="mt-8">
+                    <div className="flex items-center justify-between font-mono-tech text-[10px] tracking-[0.24em] text-white/45 uppercase">
+                      <span>Tech stack</span>
+                      <span className="text-white/80">
+                        {project.stack[0].name} {project.stack[0].share}%
+                      </span>
+                    </div>
+                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/8">
+                      <motion.div
+                        initial={reduced ? { scaleX: 1 } : { scaleX: 0 }}
+                        whileInView={{ scaleX: 1 }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 1.2 }}
+                        className="h-full origin-left rounded-full bg-gradient-to-r from-violet to-electric"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-6 flex items-center gap-6 font-mono-tech text-[11px] tracking-[0.2em] text-white/50 uppercase">
+                    <span className="inline-flex items-center gap-2">
+                      <Users className="h-3.5 w-3.5 text-violet" />
+                      {project.contributors} contributor
+                    </span>
+                    <span className="inline-flex items-center gap-2">
+                      <Calendar className="h-3.5 w-3.5 text-violet" />
+                      Class of {project.year}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-10 flex flex-wrap gap-3">
+                  {project.links.map((link, idx) => (
+                    <a
+                      key={link.href}
+                      href={link.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={`group/btn inline-flex items-center gap-2 rounded-full px-5 py-3 text-[12px] font-semibold tracking-[0.14em] uppercase transition-all duration-300 ${
+                        idx === 0
+                          ? 'bg-white text-ink hover:bg-violet-soft'
+                          : 'border border-white/15 text-white hover:border-violet/60 hover:bg-violet/10'
+                      }`}
+                    >
+                      {idx === 0 && <CodeXml className="h-3.5 w-3.5" />}
+                      <span>{link.label}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5">
+              <PipelinePanel project={project} />
+            </div>
+          </Reveal>
+        </div>
+
+        <div className="mt-10 grid gap-px overflow-hidden rounded-3xl border border-white/8 bg-white/6 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { label: 'Total projects', value: PROJECT_INVENTORY.total },
+            { label: 'Live deployments', value: PROJECT_INVENTORY.live },
+            { label: 'In progress', value: PROJECT_INVENTORY.inProgress },
+            { label: 'Domains covered', value: PROJECT_INVENTORY.domainsCovered },
+          ].map((stat, idx) => (
+            <StaggerCard key={stat.label} index={idx} columns={4} className="bg-ink-2 p-6 sm:p-7">
+              <div className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">{stat.value}</div>
+              <div className="mt-2 font-mono-tech text-[10px] tracking-[0.24em] text-white/45 uppercase">{stat.label}</div>
+            </StaggerCard>
+          ))}
+        </div>
+
+        <Reveal className="mt-8 flex flex-col items-start justify-between gap-4 rounded-3xl border border-dashed border-white/12 bg-ink-2/50 p-6 sm:flex-row sm:items-center sm:p-8">
+          <div>
+            <div className="font-mono-tech text-[10px] tracking-[0.26em] text-violet-soft uppercase">
+              {PROJECT_INVENTORY.endNote}
+            </div>
+            <p className="mt-1 text-sm text-mist">Have a build in progress? Ship it with the club and claim slot #PX-002.</p>
+          </div>
+          <ShimmerButton href={CLUB.joinUrl} target="_blank" rel="noreferrer" variant="violet" size="sm">
+            Build with us
+          </ShimmerButton>
+        </Reveal>
+
+        <Reveal className="mt-6">
+          <a
+            href={CLUB.projectsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="group inline-flex items-center gap-2 font-mono-tech text-[11px] tracking-[0.22em] text-white/50 uppercase transition-colors hover:text-violet-soft"
+          >
+            <span>Open project archive on the portal</span>
+          </a>
+        </Reveal>
+      </div>
+    </section>
+  );
+}

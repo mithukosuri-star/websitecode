@@ -1,0 +1,41 @@
+<svg width="1331" height="1331" viewBox="0 0 1331 1331" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <linearGradient id="brandGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#6C3BFF" />
+    <stop offset="100%" stop-color="#22D3EE" />
+  </linearGradient>
+  <filter id="filter0_i_21_2" x="193.841" y="633.868" width="574.231" height="447.731" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+    <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+    <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+    <feOffset dx="156" dy="1"/>
+    <feGaussianBlur stdDeviation="75"/>
+    <feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.3 0"/>
+    <feBlend mode="normal" in2="shape" result="effect1_innerShadow_21_2"/>
+  </filter>
+  <filter id="filter1_i_21_2" x="570.709" y="227.196" width="572.039" height="483.842" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+    <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+    <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+    <feOffset dx="-163"/>
+    <feGaussianBlur stdDeviation="75"/>
+    <feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.3 0"/>
+    <feBlend mode="normal" in2="shape" result="effect1_innerShadow_21_2"/>
+  </filter>
+  <clipPath id="clip0_21_2">
+    <rect width="1331" height="1331" fill="white"/>
+  </clipPath>
+</defs>
+<g clip-path="url(#clip0_21_2)">
+  <g filter="url(#filter0_i_21_2)">
+    <path d="M448.236 1057.47L242.073 917.364L234.292 910.562C188.243 870.308 180.465 801.593 216.35 752.065L297.378 640.231C303.423 631.887 315.8 631.721 322.067 639.899C323.065 641.201 324.263 642.334 325.618 643.258L582.073 818.01C598.035 827.226 608.174 847.152 613.649 863.416C617.372 874.475 618.073 886.231 618.073 897.9V970.991C618.073 985.201 617.11 999.611 612.212 1012.95C591.588 1069.12 543.681 1082.17 505.93 1080.45C484.851 1079.5 465.688 1069.33 448.236 1057.47Z" fill="url(#brandGradient)"/>
+  </g>
+  <path d="M177.573 436.864L479.073 232.864C573.073 207.677 614.573 269.702 623.573 303.864C625.24 332.364 627.573 397.42 623.573 429.644C619.573 461.868 597.573 485.217 587.073 492.864L296.073 686.864C172.573 764.864 201.073 869.531 243.573 918.364L206.573 895.364C123.773 842.164 99.0243 765.864 97 734.364V581.364C108.573 491.364 150.24 457.716 177.573 436.864Z" fill="url(#brandGradient)"/>
+  <g filter="url(#filter1_i_21_2)">
+    <path d="M905.78 260.486L1096.71 390.235C1147.32 431.248 1157.67 504.38 1120.44 557.83L1061.03 643.1C1055.03 651.716 1055.16 663.192 1061.35 671.67C1078.3 694.86 1048.54 723.334 1026.12 705.378L760.849 492.906C758.093 490.698 755.114 488.781 752.287 486.663C741.648 478.692 733.937 465.934 728.73 453.666C721.533 436.711 720.709 417.975 720.709 399.555V348.971C720.709 326.542 721.594 303.479 731.377 283.296C750.145 244.575 783.573 230.334 814.456 227.539C847.627 224.536 878.233 241.766 905.78 260.486Z" fill="url(#brandGradient)"/>
+  </g>
+  <path d="M1161.21 870.735L859.709 1074.74C765.709 1099.92 724.209 1037.9 715.209 1003.74C713.542 975.235 711.209 910.179 715.209 877.955C719.209 845.731 741.209 822.382 751.709 814.735L1042.71 620.735C1166.21 542.735 1137.71 438.069 1095.21 389.235L1132.21 412.235C1215.01 465.435 1239.76 541.735 1241.78 573.235V726.235C1230.21 816.235 1188.54 849.883 1161.21 870.735Z" fill="url(#brandGradient)"/>
+</g>
+</svg>
