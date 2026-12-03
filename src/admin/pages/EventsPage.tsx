@@ -116,6 +116,12 @@ export function EventsPage() {
       setFormError('An event title is required.');
       return;
     }
+    if (!draft.starts_at.trim()) {
+      setFormError(
+        'A start date is required — the public site sorts and dates events by it, so an undated event cannot be placed.'
+      );
+      return;
+    }
     setSaving(true);
     const payload = {
       title: draft.title.trim(),
@@ -381,9 +387,10 @@ export function EventsPage() {
             </Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Starts at">
+            <Field label="Starts at" required hint="The public site dates and sorts by this.">
               <Input
                 type="datetime-local"
+                required
                 value={draft.starts_at}
                 onChange={(e) => setDraft({ ...draft, starts_at: e.target.value })}
               />

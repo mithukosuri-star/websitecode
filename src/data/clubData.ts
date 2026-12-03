@@ -20,7 +20,7 @@ export interface ActivityPillar {
 
 export interface EventRecord {
   id: string;
-  kind: 'Weekly class' | 'College seminar';
+  kind: 'Weekly class' | 'College seminar' | 'Workshop' | 'Hackathon' | 'Meetup' | 'Session';
   mode: string;
   title: string;
   description: string;
@@ -28,6 +28,8 @@ export interface EventRecord {
   time: string;
   location: string;
   extras?: string[];
+  /** Public URL of the uploaded poster, when the organiser added one. */
+  poster?: string;
   /** Whether the event is still ahead of us — derived from `starts_at` in the DB. */
   timing?: 'upcoming' | 'archived';
 }

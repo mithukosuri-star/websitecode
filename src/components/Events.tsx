@@ -8,7 +8,7 @@ import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
 import { FluidTabs } from './ui/WatermelonPrimitives';
 
-const KIND_FILTERS = ['All', 'Weekly class', 'College seminar'] as const;
+const BASE_KIND_FILTERS = ['All', 'Weekly class', 'College seminar'] as const;
 
 export function Events() {
   // Live events from the admin dashboard, with the bundled archive as fallback.
@@ -24,12 +24,20 @@ export function Events() {
     return { total: events.length, upcoming };
   }, [events]);
 
+  // The dashboard can publish any kind, so the filter row grows to fit.
+  const kindFilters = useMemo(() => {
+    const extra = [...new Set(events.map((e) => e.kind))].filter(
+      (k) => !BASE_KIND_FILTERS.includes(k as (typeof BASE_KIND_FILTERS)[number])
+    );
+    return [...BASE_KIND_FILTERS, ...extra];
+  }, [events]);
+
   const reduced = usePrefersReducedMotion();
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Array<HTMLElement | null>>([]);
   const [active, setActive] = useState(0);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [kindFilter, setKindFilter] = useState<(typeof KIND_FILTERS)[number]>('All');
+  const [kindFilter, setKindFilter] = useState<string>('All');
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -93,13 +101,13 @@ export function Events() {
         <Reveal delay={0.25} className="mt-8">
           <FluidTabs
             ariaLabel="Filter events by kind"
-            tabs={KIND_FILTERS.map((k) => ({
+            tabs={kindFilters.map((k) => ({
               id: k,
               label: k,
               count: k === 'All' ? events.length : events.filter((e) => e.kind === k).length,
             }))}
             activeId={kindFilter}
-            onChange={(id) => setKindFilter(id as (typeof KIND_FILTERS)[number])}
+            onChange={(id) => setKindFilter(id)}
           />
         </Reveal>
 
@@ -125,15 +133,25 @@ export function Events() {
                     {currentEvent.date}
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-3 font-mono-tech text-[11px] tracking-[0.18em] text-mist uppercase">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock className="h-3 w-3 text-violet" />
-                      {currentEvent.time}
-                    </span>
+                    {currentEvent.time && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock className="h-3 w-3 text-violet" />
+                        {currentEvent.time}
+                      </span>
+                    )}
                     <span className="inline-flex items-center gap-1.5">
                       <MapPin className="h-3 w-3 text-violet" />
                       {currentEvent.location}
                     </span>
                   </div>
+                  {currentEvent.poster && (
+                    <img
+                      src={currentEvent.poster}
+                      alt={`${currentEvent.title} poster`}
+                      loading="lazy"
+                      className="mt-4 h-36 w-full rounded-2xl border border-white/10 object-cover"
+                    />
+                  )}
                   <p className="mt-4 line-clamp-2 text-xs leading-relaxed text-white/75">{currentEvent.title}</p>
                 </motion.div>
               </AnimatePresence>
@@ -235,16 +253,30 @@ export function Events() {
                         ))}
                       </div>
                       <span className="font-mono-tech text-[11px] tracking-[0.18em] text-white/55 uppercase">
-                        {ev.date} · {ev.time}
+                        {[ev.date, ev.time].filter(Boolean).join(' · ')}
                       </span>
                     </div>
 
-                    <h3 className="mt-4 font-display text-xl leading-snug font-semibold tracking-tight text-white sm:text-2xl">
-                      {ev.title}
-                    </h3>
-                    <p className={`mt-3 text-sm leading-relaxed text-mist ${tooLong && !isOpen ? 'line-clamp-2' : ''}`}>
-                      {ev.description}
-                    </p>
+                    <div className="mt-4 flex gap-4 sm:gap-5">
+                      {ev.poster && (
+                        <img
+                          src={ev.poster}
+                          alt={`${ev.title} poster`}
+                          loading="lazy"
+                          className={`shrink-0 rounded-2xl border border-white/10 object-cover ${
+                            isOpen ? 'h-40 w-28 sm:h-48 sm:w-36' : 'h-24 w-20 sm:h-28 sm:w-24'
+                          }`}
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <h3 className="font-display text-xl leading-snug font-semibold tracking-tight text-white sm:text-2xl">
+                          {ev.title}
+                        </h3>
+                        <p className={`mt-3 text-sm leading-relaxed text-mist ${tooLong && !isOpen ? 'line-clamp-2' : ''}`}>
+                          {ev.description}
+                        </p>
+                      </div>
+                    </div>
 
                     <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-4">
                       <span className="inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] tracking-[0.18em] text-white/45 uppercase">

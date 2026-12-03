@@ -13,9 +13,18 @@ const EVENT_KIND_LABEL: Record<string, string> = {
   Other: 'Session',
 };
 
+/** Undated drafts stay visible as upcoming until they are dated in the past. */
+function eventTiming(row: Row): 'upcoming' | 'archived' {
+  const raw = asString(row.ends_at) || asString(row.starts_at);
+  if (!raw) return 'upcoming';
+  const at = Date.parse(raw);
+  return Number.isNaN(at) || at > Date.now() ? 'upcoming' : 'archived';
+}
+
 /** Shape `EventRecord` expects only allows two kinds, so widen via cast. */
 export function mapEvent(row: Row): EventRecord {
   const kind = EVENT_KIND_LABEL[asString(row.kind)] ?? 'Weekly class';
+  const poster = resolvePhoto(asString(row.poster_url) || asString(row.poster_path));
   return {
     id: asString(row.id),
     kind: kind as EventRecord['kind'],
@@ -26,8 +35,10 @@ export function mapEvent(row: Row): EventRecord {
     time: formatEventTime(row.starts_at),
     location: asString(row.location, 'BBIT'),
     extras: asArray<string>(row.extras),
+    poster,
     // Computed once here rather than during render, so the view stays pure.
-    timing: Date.parse(asString(row.starts_at)) > Date.now() ? 'upcoming' : 'archived',
+    // An event with no date yet is upcoming if its window has not closed.
+    timing: eventTiming(row),
   };
 }
 
