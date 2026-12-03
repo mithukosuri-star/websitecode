@@ -5,9 +5,11 @@ import { CLUB, VIBE_CHECK } from '../data/clubData';
 import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
 import { Eyebrow, Reveal, WordReveal } from './ui/Reveal';
 import { MorphingPingInput, ShimmerButton } from './ui/WatermelonPrimitives';
+import { useJoinDialog } from '../lib/joinDialog';
 
 export function Join() {
   const reduced = usePrefersReducedMotion();
+  const { openJoin } = useJoinDialog();
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<string[]>([]);
@@ -70,7 +72,17 @@ export function Join() {
               </p>
             </Reveal>
             <Reveal delay={0.25} className="mt-8 flex flex-wrap items-center gap-3">
-              <ShimmerButton href={CLUB.joinUrl} target="_blank" rel="noreferrer" variant="primary" size="md">
+              <ShimmerButton
+                variant="primary"
+                size="md"
+                onClick={() =>
+                  openJoin(
+                    result
+                      ? { archetype: result.archetype, domain: result.domains[0] }
+                      : undefined
+                  )
+                }
+              >
                 Join now
                 <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </ShimmerButton>
@@ -142,15 +154,16 @@ export function Join() {
                         </div>
                       </div>
                       <div className="mt-8 flex flex-wrap items-center gap-4">
-                        <a
-                          href={CLUB.joinUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-semibold tracking-[0.16em] text-ink uppercase transition-colors hover:bg-violet-soft"
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openJoin({ archetype: result.archetype, domain: result.domains[0] })
+                          }
+                          className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-semibold tracking-[0.16em] text-ink uppercase transition-colors hover:bg-violet-soft"
                         >
                           <span>Claim your spot</span>
                           <ArrowUpRight className="h-3.5 w-3.5" />
-                        </a>
+                        </button>
                         <button
                           type="button"
                           onClick={retake}

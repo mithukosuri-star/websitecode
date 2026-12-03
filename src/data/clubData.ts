@@ -92,7 +92,8 @@ export const CLUB = {
   email: 'codersclub.bbit.official@gmail.com',
   address: 'Nischintapur, Budge Budge, Kolkata - 700 137, West Bengal, India',
   portal: 'https://codersclub.abvicky.in',
-  joinUrl: 'https://codersclub.abvicky.in/join',
+  // Membership is handled on this site: every "Join now" entry point opens
+  // the on-page application dialog (see src/components/JoinDialog.tsx).
   membersUrl: 'https://codersclub.abvicky.in/members',
   aboutUrl: 'https://codersclub.abvicky.in/about',
   eventsUrl: 'https://codersclub.abvicky.in/events',
@@ -733,3 +734,6 @@ export const FOOTER_META = {
   tagline:
     "Empowering developers to forge the future. We don't just write code; we architect experiences, solve complexities, and push the boundaries of digital innovation.",
 };
+
+/** Domains a prospective member can apply for, matching the public domain cards. */
+export const DOMAIN_OPTIONS: string[] = DOMAINS.map((d) => d.title);

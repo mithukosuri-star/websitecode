@@ -18,6 +18,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { useJoinDialog } from '../../lib/joinDialog';
 import {
   CLUB,
   CONSTELLATION_NODES,
@@ -47,6 +48,7 @@ interface CommandPaletteProps {
  * Supports Cmd/Ctrl+K, "/" shortcut outside inputs, arrow keys, Enter & Escape.
  */
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
+  const { openJoin } = useJoinDialog();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [copiedToast, setCopiedToast] = useState(false);
@@ -109,15 +111,15 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         },
       })),
       {
-        id: 'act-portal',
-        title: 'Open Club Join Portal',
-        subtitle: CLUB.joinUrl,
+        id: 'act-join',
+        title: 'Apply to join the club',
+        subtitle: 'Membership application · on this site',
         section: 'Quick Actions' as const,
         icon: <ArrowUpRight className="h-3.5 w-3.5" />,
-        shortcut: 'EXT',
+        shortcut: 'JOIN',
         action: () => {
           onClose();
-          window.open(CLUB.joinUrl, '_blank', 'noopener,noreferrer');
+          openJoin();
         },
       },
       {

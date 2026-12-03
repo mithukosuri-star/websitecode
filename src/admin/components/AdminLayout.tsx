@@ -9,6 +9,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  UserPlus,
   ShieldAlert,
   Terminal,
   UserRound,
@@ -24,6 +25,7 @@ const NAV = [
   { to: '/admin/projects', label: 'Projects', icon: Terminal },
   { to: '/admin/events', label: 'Events', icon: CalendarDays },
   { to: '/admin/registrations', label: 'Registrations', icon: Users },
+  { to: '/admin/applications', label: 'Applications', icon: UserPlus },
   { to: '/admin/members', label: 'Members', icon: UserRound },
   { to: '/admin/messages', label: 'Messages', icon: Mail },
 ];

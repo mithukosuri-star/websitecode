@@ -14,6 +14,8 @@ import { Join } from './components/Join';
 import { TerminalSection } from './components/TerminalSection';
 import { Contact } from './components/Contact';
 import { Footer } from './components/Footer';
+import { JoinDialog } from './components/JoinDialog';
+import { JoinDialogProvider } from './lib/joinDialog';
 
 function App() {
   const [ready, setReady] = useState(false);
@@ -41,6 +43,7 @@ function App() {
   const activeIndex = useMemo(() => Math.max(SECTION_IDS.indexOf(active as (typeof SECTION_IDS)[number]), 0), [active]);
 
   return (
+    <JoinDialogProvider>
     <div className="noise relative min-h-screen bg-ink text-white">
       {!ready && <Preloader onComplete={() => setReady(true)} />}
 
@@ -101,7 +104,11 @@ function App() {
       </main>
 
       <Footer />
+
+      {/* Membership application — mounted once, opened by any "Join now" CTA */}
+      <JoinDialog />
     </div>
+    </JoinDialogProvider>
   );
 }
 

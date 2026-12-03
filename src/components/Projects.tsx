@@ -3,6 +3,7 @@ import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { ArrowUpRight, Calendar, CheckCircle2, CodeXml, Copy, Users } from 'lucide-react';
 import { useState } from 'react';
 import { CLUB, PROJECTS, PROJECT_INVENTORY } from '../data/clubData';
+import { useJoinDialog } from '../lib/joinDialog';
 import { useIsMobile, usePrefersReducedMotion } from '../lib/utils';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
 import { SegmentedProgress, ShimmerButton, SpotlightCard } from './ui/WatermelonPrimitives';
@@ -81,6 +82,7 @@ function PipelinePanel({ project }: { project: (typeof PROJECTS)[number] }) {
 }
 
 export function Projects() {
+  const { openJoin } = useJoinDialog();
   const reduced = usePrefersReducedMotion();
   const isMobile = useIsMobile(768);
   const allowParallax = !reduced && !isMobile;
@@ -331,7 +333,7 @@ export function Projects() {
             </div>
             <p className="mt-1 text-sm text-mist">Have a build in progress? Ship it with the club and claim slot #PX-002.</p>
           </div>
-          <ShimmerButton href={CLUB.joinUrl} target="_blank" rel="noreferrer" variant="violet" size="sm">
+          <ShimmerButton variant="violet" size="sm" onClick={() => openJoin()}>
             Build with us
           </ShimmerButton>
         </Reveal>

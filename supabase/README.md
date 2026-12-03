@@ -34,6 +34,7 @@ provisioned by the club through the Supabase dashboard.
 | `members` | Team roster | ✅ `is_active = true` only | ✅ RLS `is_admin()` |
 | `event_registrations` | Event sign-ups | ❌ none | ✅ RLS `is_admin()` |
 | `contact_messages` | Contact form inbox | ❌ none | ✅ RLS `is_admin()` |
+| `join_applications` | Membership applications from the Join form | ❌ none | ✅ RLS `is_admin()` |
 | `admin_users` | Administrator allowlist | ❌ none | ❌ **nobody** (service_role only) |
 
 Storage bucket **`media`** — public read, 5 MB limit, images only. Writes require
@@ -87,6 +88,18 @@ results reflect real policy enforcement, not client-side hiding.
 | Self-assign `status = 'confirmed'` from the public form | **blocked by RLS** |
 | Duplicate `(event_id, email)` | **blocked by unique constraint** |
 | Admin confirms a registration | `AFFECTED: 1` |
+
+### Join applications (on-site membership form)
+
+| Check | Result |
+|---|---|
+| `anon` → submit an application | allowed (`AFFECTED: 1`) |
+| `anon` → read applications | 0 rows (no SELECT policy) |
+| `anon` → submit with `status = 'accepted'` | **blocked by RLS** |
+| `anon` → update / delete applications | `AFFECTED: 0` |
+| non-admin `authenticated` → read / update | 0 rows / `AFFECTED: 0` |
+| admin → read, shortlist, accept, delete | allowed |
+| duplicate email | **blocked by unique constraint** |
 
 ### Storage
 

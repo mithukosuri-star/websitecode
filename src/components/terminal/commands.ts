@@ -209,7 +209,7 @@ export const COMMANDS: ShellCommand[] = [
         ...CLUB.socials.map((s) => link(s.label, s.href)),
         blank(),
         link('Club portal', CLUB.portal),
-        link('Join the club', CLUB.joinUrl),
+        plain('  Join the club: use the "Join now" button — applications happen on this site.', 'muted'),
         blank(),
         plain('  Or use the mail form in the contact section below.', 'muted'),
       ],
