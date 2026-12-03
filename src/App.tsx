@@ -16,6 +16,8 @@ import { Contact } from './components/Contact';
 import { Footer } from './components/Footer';
 import { JoinDialog } from './components/JoinDialog';
 import { JoinDialogProvider } from './lib/joinDialog';
+import { EventRegistrationProvider } from './lib/eventRegistration';
+import { EventRegistrationDialog } from './components/EventRegistrationDialog';
 
 function App() {
   const [ready, setReady] = useState(false);
@@ -44,6 +46,7 @@ function App() {
 
   return (
     <JoinDialogProvider>
+    <EventRegistrationProvider>
     <div className="noise relative min-h-screen bg-ink text-white">
       {!ready && <Preloader onComplete={() => setReady(true)} />}
 
@@ -107,7 +110,11 @@ function App() {
 
       {/* Membership application — mounted once, opened by any "Join now" CTA */}
       <JoinDialog />
+
+      {/* Per-event registration — opened from an event card */}
+      <EventRegistrationDialog />
     </div>
+    </EventRegistrationProvider>
     </JoinDialogProvider>
   );
 }

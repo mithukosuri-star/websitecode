@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
-import { Calendar, ChevronDown, Clock, MapPin, Trophy } from 'lucide-react';
+import { ArrowUpRight, Calendar, ChevronDown, Clock, MapPin, Trophy } from 'lucide-react';
 import { EVENTS as STATIC_EVENTS, HALL_OF_FAME, CLUB, type EventRecord } from '../data/clubData';
 import { usePublicContent } from '../lib/usePublicContent';
+import { useEventRegistration } from '../lib/eventRegistration';
 import { mapEvent } from '../lib/contentMappers';
 import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
@@ -11,6 +12,8 @@ import { FluidTabs } from './ui/WatermelonPrimitives';
 const BASE_KIND_FILTERS = ['All', 'Weekly class', 'College seminar'] as const;
 
 export function Events() {
+  const { openRegistration } = useEventRegistration();
+
   // Live events from the admin dashboard, with the bundled archive as fallback.
   const { data: events } = usePublicContent<EventRecord>('events', STATIC_EVENTS, {
     order: 'starts_at',
@@ -190,6 +193,24 @@ export function Events() {
                 })}
               </div>
 
+              {currentEvent?.timing === 'upcoming' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    openRegistration({
+                      id: currentEvent.id,
+                      title: currentEvent.title,
+                      date: currentEvent.date,
+                      time: currentEvent.time,
+                      location: currentEvent.location,
+                    })
+                  }
+                  className="mt-5 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 text-[11px] font-semibold tracking-[0.16em] text-ink uppercase transition-colors hover:bg-violet-soft"
+                >
+                  Register for this event
+                </button>
+              )}
+
               <div className="mt-6 border-t border-white/8 pt-4">
                 <a
                   href={CLUB.eventsUrl}
@@ -283,10 +304,30 @@ export function Events() {
                     </div>
 
                     <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-4">
-                      <span className="inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] tracking-[0.18em] text-white/45 uppercase">
-                        <MapPin className="h-3.5 w-3.5 text-violet" />
-                        {ev.location}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] tracking-[0.18em] text-white/45 uppercase">
+                          <MapPin className="h-3.5 w-3.5 text-violet" />
+                          {ev.location}
+                        </span>
+                        {ev.timing === 'upcoming' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openRegistration({
+                                id: ev.id,
+                                title: ev.title,
+                                date: ev.date,
+                                time: ev.time,
+                                location: ev.location,
+                              })
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-violet/40 bg-violet/12 px-3.5 py-1.5 font-mono-tech text-[10px] tracking-[0.18em] text-violet-soft uppercase transition-colors hover:bg-violet/25 hover:text-white"
+                          >
+                            Register
+                            <ArrowUpRight className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
                       {tooLong && (
                         <button
                           type="button"
