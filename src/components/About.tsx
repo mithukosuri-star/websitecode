@@ -1,7 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useScroll } from 'framer-motion';
 import { Code2, GitBranch, Mic, Trophy, Users, Zap } from 'lucide-react';
 import { ABOUT_STORY, CLUB_STATS, CORE_ACTIVITIES } from '../data/clubData';
+import { usePublicContent } from '../lib/usePublicContent';
+import { mapEvent, mapMember, mapProject } from '../lib/contentMappers';
+import type { EventRecord, ProjectItem } from '../data/clubData';
+import type { PublicMember } from '../lib/publicQueries';
 import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
 import { CountUp, Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
 import { FluidTabs, SpotlightCard } from './ui/WatermelonPrimitives';
@@ -23,6 +27,30 @@ const ACTIVITY_ICONS: Record<string, ReactNode> = {
 
 export function About() {
   const reduced = usePrefersReducedMotion();
+
+  // Counts come from the same tables the dashboard writes, so the telemetry
+  // panel cannot drift away from what the club has actually published.
+  const { data: liveEvents } = usePublicContent<EventRecord>('events', [], { map: mapEvent });
+  const { data: liveProjects } = usePublicContent<ProjectItem>('projects', [], { map: mapProject });
+  const { data: liveMembers } = usePublicContent<PublicMember>('members', [], { map: mapMember });
+
+  const stats = useMemo<typeof CLUB_STATS>(() => {
+    const published = { members: liveMembers.length, events: liveEvents.length, projects: liveProjects.length };
+    // Fall back per-figure to the bundled baseline until rows exist.
+    return CLUB_STATS.map((stat) => {
+      if (stat.label === 'Active members' && published.members) {
+        return { ...stat, value: published.members };
+      }
+      if (stat.label === 'Events hosted' && published.events) {
+        return { ...stat, value: published.events };
+      }
+      if (stat.label === 'Club projects' && published.projects) {
+        return { ...stat, value: published.projects };
+      }
+      return stat;
+    });
+  }, [liveEvents.length, liveProjects.length, liveMembers.length]);
+
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [activeStage, setActiveStage] = useState(0);
@@ -168,7 +196,7 @@ export function About() {
                           <span>Founded by Vicky Prasad Mahato</span>
                         </div>
                         <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/8 bg-white/8">
-                          {CLUB_STATS.map((stat) => (
+                          {stats.map((stat) => (
                             <div key={stat.label} className="bg-ink p-5 sm:p-6">
                               <div className="font-display text-3xl leading-none font-semibold tracking-[-0.04em] text-white sm:text-5xl">
                                 <CountUp value={stat.value} suffix={stat.suffix} />

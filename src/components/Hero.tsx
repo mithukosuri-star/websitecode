@@ -2,6 +2,10 @@ import { useEffect, useRef } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { ArrowDown, ArrowUpRight, Sparkles } from 'lucide-react';
 import { HERO_DATA } from '../data/clubData';
+import { usePublicContent } from '../lib/usePublicContent';
+import { mapEvent, mapMember, mapProject } from '../lib/contentMappers';
+import type { EventRecord, ProjectItem } from '../data/clubData';
+import type { PublicMember } from '../lib/publicQueries';
 import { EASE_OUT_EXPO, useIsMobile, usePrefersReducedMotion, useWebGLAvailable } from '../lib/utils';
 import { WordReveal } from './ui/Reveal';
 import { Magnetic } from './ui/Magnetic';
@@ -18,6 +22,25 @@ function HeroFallback() {
 }
 
 export function Hero({ ready = true }: { ready?: boolean }) {
+  // Live counters for the terminal line, so the hero matches the dashboard.
+  const { data: liveMembers } = usePublicContent<PublicMember>('members', [], { map: mapMember });
+  const { data: liveProjects } = usePublicContent<ProjectItem>('projects', [], { map: mapProject });
+  const { data: liveEvents } = usePublicContent<EventRecord>('events', [], {
+    order: 'starts_at',
+    ascending: true,
+    map: mapEvent,
+  });
+
+  const terminal = HERO_DATA.terminal.map((item) => {
+    if (item.k === 'members' && liveMembers.length) return { ...item, v: String(liveMembers.length) };
+    if (item.k === 'projects' && liveProjects.length) return { ...item, v: String(liveProjects.length) };
+    if (item.k === 'next event') {
+      const next = liveEvents.find((e) => e.timing === 'upcoming');
+      if (next) return { ...item, v: next.date };
+    }
+    return item;
+  });
+
   const webglOk = useWebGLAvailable();
   const reduced = usePrefersReducedMotion();
   const isMobile = useIsMobile(768);
@@ -113,7 +136,7 @@ export function Hero({ ready = true }: { ready?: boolean }) {
                 </span>
               </div>
               <div className="hidden items-center gap-6 font-mono-tech text-[11px] tracking-[0.22em] text-mist uppercase md:flex">
-                {HERO_DATA.terminal.slice(1).map((item) => (
+                {terminal.slice(1).map((item) => (
                   <span key={item.k} className="flex items-center gap-2">
                     <span className="text-white/40">{item.k}</span>
                     <span className={item.k === 'status' ? 'text-violet-soft' : 'text-white'}>{item.v}</span>
@@ -183,7 +206,7 @@ export function Hero({ ready = true }: { ready?: boolean }) {
             >
               <span className="hidden items-center gap-2 sm:inline-flex">
                 <span className="text-terminal">$</span>
-                <span>{HERO_DATA.terminal[0].v}</span>
+                <span>{terminal[0].v}</span>
               </span>
               <a href="#about" className="group ml-auto flex items-center gap-3 text-white/60 transition-colors hover:text-white">
                 <span>Scroll</span>
