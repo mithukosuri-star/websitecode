@@ -19,20 +19,29 @@ const AdminApp = lazy(() => import('./admin/AdminApp.tsx'));
  */
 function useContentDiagnostics() {
   useEffect(() => {
+    const report = (line: string) => {
+      console.info(line);
+      document.title = line;
+    };
     if (!isSupabaseConfigured) {
-      console.info('[content] Supabase env vars missing — rendering bundled data.');
+      report('[content] env vars missing — bundled data');
       return;
     }
+    report('[content] probing events…');
     void publicClient
       .from('events')
-      .select('id', { count: 'exact', head: true })
-      .then(({ count, error }) => {
-        console.info(
-          error
-            ? `[content] Live read failed (${error.message}) — rendering bundled data.`
-            : `[content] Live read OK — ${count ?? 0} events available.`
-        );
-      });
+      .select('id,title,starts_at,kind', { count: 'exact' })
+      .order('starts_at', { ascending: false })
+      .then(
+        ({ count, error, status }) => {
+          report(
+            error
+              ? `[content] FAILED ${status}: ${error.message}`
+              : `[content] OK ${status}: ${count ?? 0} events`
+          );
+        },
+        (err: unknown) => report(`[content] THREW: ${String(err)}`)
+      );
   }, []);
 }
 
