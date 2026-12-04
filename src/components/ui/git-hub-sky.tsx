@@ -44,6 +44,8 @@ export interface GitHubSkyProps extends Omit<
   starCount?: number
   /** Seed for deterministic star placement. */
   seed?: number
+  /** Show occasional shooting stars streaking across the sky (defaults to true in background mode). */
+  shootingStars?: boolean
   /** Skip the discovery sequence and show content immediately. */
   initiallyRevealed?: boolean
   /** Called when the star CTA is activated (before navigation). */
@@ -94,6 +96,21 @@ type StarField = {
   stars: StarData[]
   realStar: StarData
 }
+
+type MeteorState = {
+  active: boolean
+  elapsed: number
+  duration: number
+  startX: number
+  startY: number
+  dx: number
+  dy: number
+  angleDeg: number
+  tailLength: number
+  peakOpacity: number
+}
+
+const SHOOTING_STAR_SLOTS = 3
 
 const STAR_COUNT_MIN = 150
 const STAR_COUNT_MAX = 300
@@ -194,6 +211,7 @@ function GitHubSky({
   hint = "Find the one real star.",
   starCount,
   seed = 42,
+  shootingStars,
   initiallyRevealed = false,
   onStar,
   openInNewTab = true,
@@ -202,6 +220,7 @@ function GitHubSky({
   ...props
 }: GitHubSkyProps) {
   const isBackground = variant === "background"
+  const enableShootingStars = shootingStars ?? isBackground
   const reduceMotion = useReducedMotion()
   const defaultCount = isBackground ? STAR_COUNT_BG_DEFAULT : STAR_COUNT_DEFAULT
   const maxCount = isBackground ? STAR_COUNT_BG_MAX : STAR_COUNT_MAX
@@ -216,6 +235,22 @@ function GitHubSky({
   const atmosphereRef = React.useRef<HTMLDivElement>(null)
   const skyRef = React.useRef<HTMLDivElement>(null)
   const starElsRef = React.useRef<(HTMLSpanElement | null)[]>([])
+  const meteorElsRef = React.useRef<(HTMLSpanElement | null)[]>([])
+  const meteorTailElsRef = React.useRef<(HTMLSpanElement | null)[]>([])
+  const meteorsRef = React.useRef<MeteorState[]>(
+    Array.from({ length: SHOOTING_STAR_SLOTS }, () => ({
+      active: false,
+      elapsed: 0,
+      duration: 0.9,
+      startX: 0,
+      startY: 0,
+      dx: 0,
+      dy: 0,
+      angleDeg: 34,
+      tailLength: 130,
+      peakOpacity: 0.9,
+    }))
+  )
   const realStarRef = React.useRef<HTMLButtonElement>(null)
   const realCoreRef = React.useRef<HTMLSpanElement>(null)
   const realBloomRef = React.useRef<HTMLSpanElement>(null)
@@ -310,6 +345,33 @@ function GitHubSky({
     let raf = 0
     let last = performance.now()
     let cancelled = false
+    let nextMeteorAt = last + 1500 + Math.random() * 1800
+
+    const spawnMeteor = (w: number, h: number) => {
+      const slot = meteorsRef.current.find((m) => !m.active)
+      if (!slot) return
+
+      const goRight = Math.random() < 0.68
+      const angleDeg = goRight
+        ? 25 + Math.random() * 19
+        : 136 + Math.random() * 19
+      const rad = (angleDeg * Math.PI) / 180
+      const span = Math.max(320, Math.min(w, h))
+      const dist = clampRange(span * (0.36 + Math.random() * 0.34), 190, 560)
+
+      slot.active = true
+      slot.elapsed = 0
+      slot.duration = 0.72 + Math.random() * 0.46
+      slot.startX = goRight
+        ? 0.05 + Math.random() * 0.66
+        : 0.29 + Math.random() * 0.66
+      slot.startY = 0.02 + Math.random() * 0.38
+      slot.dx = Math.cos(rad) * dist
+      slot.dy = Math.sin(rad) * dist
+      slot.angleDeg = angleDeg
+      slot.tailLength = 95 + Math.random() * 85
+      slot.peakOpacity = 0.76 + Math.random() * 0.24
+    }
 
     const tick = (now: number) => {
       if (cancelled) return
@@ -434,6 +496,58 @@ function GitHubSky({
         el.style.transform = `translate3d(calc(-50% + ${tx}px), calc(-50% + ${ty}px), 0) scale(${scale})`
       }
 
+      if (enableShootingStars) {
+        if (now >= nextMeteorAt) {
+          spawnMeteor(w, h)
+          const twinBurst = Math.random() < 0.18
+          nextMeteorAt =
+            now + (twinBurst ? 450 + Math.random() * 650 : 3800 + Math.random() * 4800)
+        }
+
+        const mStates = meteorsRef.current
+        const mEls = meteorElsRef.current
+        const mTails = meteorTailElsRef.current
+
+        for (let i = 0; i < mStates.length; i++) {
+          const m = mStates[i]
+          const mEl = mEls[i]
+          const mTail = mTails[i]
+          if (!m || !mEl || !mTail) continue
+
+          if (!m.active) {
+            if (mEl.style.opacity !== "0") mEl.style.opacity = "0"
+            continue
+          }
+
+          m.elapsed += dt
+          const p = m.elapsed / m.duration
+          if (p >= 1) {
+            m.active = false
+            mEl.style.opacity = "0"
+            continue
+          }
+
+          const easeP = 1 - Math.pow(1 - p, 1.35)
+          const cx = m.startX * w + m.dx * easeP
+          const cy = m.startY * h + m.dy * easeP
+
+          let env = 1
+          if (p < 0.14) {
+            env = p / 0.14
+          } else if (p > 0.56) {
+            env = Math.pow(1 - (p - 0.56) / 0.44, 1.45)
+          }
+
+          const opacity = clampRange(env * m.peakOpacity * (1 - dim * 0.3), 0, 1)
+          const tailScale = clampRange(0.22 + 0.78 * Math.sin(p * Math.PI), 0.2, 1)
+
+          mEl.style.opacity = String(opacity)
+          mEl.style.transform = `translate3d(${cx}px, ${cy}px, 0) rotate(${m.angleDeg}deg)`
+          mTail.style.width = `${m.tailLength}px`
+          mTail.style.transform = `translate3d(-100%, -50%, 0) scaleX(${tailScale})`
+        }
+      }
+
       raf = requestAnimationFrame(tick)
     }
 
@@ -442,7 +556,7 @@ function GitHubSky({
       cancelled = true
       cancelAnimationFrame(raf)
     }
-  }, [stars, realStar, reduceMotion, setPhaseSafe, isBackground])
+  }, [stars, realStar, reduceMotion, setPhaseSafe, isBackground, enableShootingStars])
 
   const onPointerMove = React.useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     const card = cardRef.current
@@ -583,6 +697,41 @@ function GitHubSky({
             />
           )
         })}
+
+        {enableShootingStars &&
+          !reduceMotion &&
+          Array.from({ length: SHOOTING_STAR_SLOTS }).map((_, idx) => (
+            <span
+              key={`meteor-${idx}`}
+              ref={(el) => {
+                meteorElsRef.current[idx] = el
+              }}
+              className="pointer-events-none absolute top-0 left-0 will-change-[transform,opacity]"
+              style={{ opacity: 0 }}
+            >
+              <span
+                ref={(el) => {
+                  meteorTailElsRef.current[idx] = el
+                }}
+                className="absolute top-0 left-0 h-[1.5px] rounded-full will-change-transform"
+                style={{
+                  width: 130,
+                  transformOrigin: "right center",
+                  transform: "translate3d(-100%, -50%, 0) scaleX(0.3)",
+                  background:
+                    "linear-gradient(90deg, rgba(155,109,255,0) 0%, rgba(180,155,255,0.22) 38%, rgba(255,244,220,0.82) 86%, #ffffff 100%)",
+                  filter: "drop-shadow(0 0 4px rgba(196,168,255,0.45))",
+                }}
+              />
+              <span
+                className="absolute top-0 left-0 size-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
+                style={{
+                  boxShadow:
+                    "0 0 8px 2px rgba(255, 248, 230, 0.9), 0 0 18px 4px rgba(165, 135, 255, 0.5)",
+                }}
+              />
+            </span>
+          ))}
       </div>
 
       {!isBackground && (
