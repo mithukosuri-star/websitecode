@@ -56,8 +56,14 @@ function ConstellationWorld({
   const clusterRef = useRef<THREE.Group | null>(null);
 
   // Shared geometries across all member nodes for minimal GPU memory & draw overhead
-  const sharedSphereGeo = useMemo(() => new THREE.SphereGeometry(1, isMobile ? 18 : 28, isMobile ? 14 : 22), [isMobile]);
-  const sharedRingGeo = useMemo(() => new THREE.TorusGeometry(1, 0.042, 8, isMobile ? 36 : 56), [isMobile]);
+  const sharedSphereGeo = useMemo(
+    () => new THREE.SphereGeometry(1, isMobile ? 28 : 40, isMobile ? 22 : 32),
+    [isMobile]
+  );
+  const sharedRingGeo = useMemo(
+    () => new THREE.TorusGeometry(1, 0.036, 10, isMobile ? 44 : 64),
+    [isMobile]
+  );
   const sharedAuraGeo = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
 
   useEffect(() => {

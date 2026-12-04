@@ -237,7 +237,7 @@ export function computeConstellation3DLayout(nodes: PublicConstellationNode[]): 
 
   // Gentle 3D repulsion pass to guarantee comfortable spatial separation for labels & clicking
   const ids = nodes.map((n) => n.id);
-  const minDist = 2.35;
+  const minDist = 2.55;
   for (let iter = 0; iter < 12; iter++) {
     for (let i = 0; i < ids.length; i++) {
       for (let j = i + 1; j < ids.length; j++) {
@@ -278,14 +278,14 @@ export function computeConstellation3DLayout(nodes: PublicConstellationNode[]): 
     // Student members, leads, leadership & core team carry active emerald telemetry beacons
     const isActiveMember = node.group !== 'Divisions';
     const scaleBase = isHub
-      ? 0.56
+      ? 0.82
       : node.group === 'Leadership'
-        ? 0.44
+        ? 0.65
         : node.group === 'Domain leads'
-          ? 0.39
+          ? 0.58
           : node.group === 'Faculty & mentors'
-            ? 0.38
-            : 0.34;
+            ? 0.56
+            : 0.5;
 
     const item: SpatialNode3D = {
       node,
