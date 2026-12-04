@@ -131,6 +131,26 @@ export interface ContactMessage {
   updated_at: string;
 }
 
+export type ApplicationStatus = 'new' | 'shortlisted' | 'accepted' | 'rejected';
+
+export interface JoinApplication {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  roll_number: string;
+  department: string;
+  year: string;
+  domain: string;
+  motivation: string;
+  archetype: string;
+  status: ApplicationStatus;
+  notes: string;
+  source: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export const PROJECT_STATUSES: ProjectStatus[] = ['Live', 'In progress', 'Completed', 'Archived'];
 export const EVENT_KINDS: EventKind[] = [
   'Weekly class',
@@ -156,6 +176,12 @@ export const REGISTRATION_STATUSES: RegistrationStatus[] = [
   'attended',
 ];
 export const MESSAGE_STATUSES: MessageStatus[] = ['new', 'read', 'archived'];
+export const APPLICATION_STATUSES: ApplicationStatus[] = [
+  'new',
+  'shortlisted',
+  'accepted',
+  'rejected',
+];
 export const DOMAINS = [
   'Web Development',
   'AI / ML',

@@ -25,6 +25,7 @@ import {
   NAV_LINKS,
 } from '../../data/clubData';
 import { cn, usePrefersReducedMotion } from '../../lib/utils';
+import { openJoinClubModal } from '../../lib/joinModal';
 
 interface CommandItem {
   id: string;
@@ -110,14 +111,14 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       })),
       {
         id: 'act-portal',
-        title: 'Open Club Join Portal',
-        subtitle: CLUB.joinUrl,
+        title: "Apply to Join Coders' Club",
+        subtitle: 'Open membership application form',
         section: 'Quick Actions' as const,
         icon: <ArrowUpRight className="h-3.5 w-3.5" />,
-        shortcut: 'EXT',
+        shortcut: 'JOIN',
         action: () => {
           onClose();
-          window.open(CLUB.joinUrl, '_blank', 'noopener,noreferrer');
+          openJoinClubModal();
         },
       },
       {

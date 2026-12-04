@@ -91,12 +91,12 @@ export const CLUB = {
   founder: 'Vicky Prasad Mahato',
   email: 'codersclub.bbit.official@gmail.com',
   address: 'Nischintapur, Budge Budge, Kolkata - 700 137, West Bengal, India',
-  portal: 'https://codersclub.abvicky.in',
-  joinUrl: 'https://codersclub.abvicky.in/join',
-  membersUrl: 'https://codersclub.abvicky.in/members',
-  aboutUrl: 'https://codersclub.abvicky.in/about',
-  eventsUrl: 'https://codersclub.abvicky.in/events',
-  projectsUrl: 'https://codersclub.abvicky.in/projects',
+  portal: 'https://coderclub-bbit.vercel.app',
+  joinUrl: '#join',
+  membersUrl: '#team',
+  aboutUrl: '#about',
+  eventsUrl: '#events',
+  projectsUrl: '#projects',
   socials: [
     {
       label: 'Instagram',

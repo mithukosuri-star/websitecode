@@ -2,8 +2,9 @@ import { useRef } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { ArrowUpRight, Calendar, CheckCircle2, CodeXml, Copy, Users } from 'lucide-react';
 import { useState } from 'react';
-import { CLUB, PROJECTS, PROJECT_INVENTORY } from '../data/clubData';
+import { PROJECTS, PROJECT_INVENTORY } from '../data/clubData';
 import { useIsMobile, usePrefersReducedMotion } from '../lib/utils';
+import { openJoinClubModal } from '../lib/joinModal';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
 import { SegmentedProgress, ShimmerButton, SpotlightCard } from './ui/WatermelonPrimitives';
 
@@ -331,19 +332,21 @@ export function Projects() {
             </div>
             <p className="mt-1 text-sm text-mist">Have a build in progress? Ship it with the club and claim slot #PX-002.</p>
           </div>
-          <ShimmerButton href={CLUB.joinUrl} target="_blank" rel="noreferrer" variant="violet" size="sm">
+          <ShimmerButton
+            onClick={() => openJoinClubModal({ domain: 'Open Source' })}
+            variant="violet"
+            size="sm"
+          >
             Build with us
           </ShimmerButton>
         </Reveal>
 
         <Reveal className="mt-6">
           <a
-            href={CLUB.projectsUrl}
-            target="_blank"
-            rel="noreferrer"
+            href="#contact"
             className="group inline-flex items-center gap-2 font-mono-tech text-[11px] tracking-[0.22em] text-white/50 uppercase transition-colors hover:text-violet-soft"
           >
-            <span>Open project archive on the portal</span>
+            <span>Have an idea? Pitch a project to the club</span>
           </a>
         </Reveal>
       </div>

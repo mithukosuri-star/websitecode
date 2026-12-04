@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, Command, Menu, X } from 'lucide-react';
 import { CLUB, NAV_LINKS } from '../data/clubData';
 import { EASE_OUT_EXPO } from '../lib/utils';
+import { openJoinClubModal } from '../lib/joinModal';
 import { Magnetic } from './ui/Magnetic';
 import { CommandPalette } from './ui/CommandPalette';
 
@@ -118,17 +119,16 @@ export function Navbar({ active }: { active: string }) {
 
             <div className="hidden sm:block">
               <Magnetic>
-                <a
-                  href={CLUB.joinUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={`group relative inline-flex items-center gap-2 overflow-hidden rounded-full px-5 py-2.5 text-[13px] font-medium tracking-wide transition-transform duration-300 hover:scale-[1.03] ${
+                <button
+                  type="button"
+                  onClick={() => openJoinClubModal()}
+                  className={`group relative inline-flex cursor-pointer items-center gap-2 overflow-hidden rounded-full px-5 py-2.5 text-[13px] font-medium tracking-wide transition-transform duration-300 hover:scale-[1.03] ${
                     isJoinActive ? 'bg-violet text-white ring-2 ring-violet-soft/60' : 'bg-white text-ink'
                   }`}
                 >
                   <span className="relative z-10">Join now</span>
                   <ArrowUpRight className="relative z-10 h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </a>
+                </button>
               </Magnetic>
             </div>
 
@@ -192,15 +192,17 @@ export function Navbar({ active }: { active: string }) {
                   <Command className="h-4 w-4" />
                   Open command palette
                 </button>
-                <a
-                  href={CLUB.joinUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-medium text-ink"
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    openJoinClubModal();
+                  }}
+                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-medium text-ink"
                 >
                   Join the club
                   <ArrowUpRight className="h-4 w-4" />
-                </a>
+                </button>
                 <p className="font-mono-tech text-[11px] tracking-[0.2em] text-mist uppercase">
                   {CLUB.collegeFull} · {CLUB.city}
                 </p>

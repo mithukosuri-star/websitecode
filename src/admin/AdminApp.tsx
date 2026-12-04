@@ -8,6 +8,7 @@ import { ProjectsPage } from './pages/ProjectsPage';
 import { EventsPage } from './pages/EventsPage';
 import { RegistrationsPage } from './pages/RegistrationsPage';
 import { MembersPage } from './pages/MembersPage';
+import { ApplicationsPage } from './pages/ApplicationsPage';
 import { MessagesPage } from './pages/MessagesPage';
 
 function SessionGate() {
@@ -37,6 +38,7 @@ function SessionGate() {
         <Route path="events" element={<EventsPage />} />
         <Route path="registrations" element={<RegistrationsPage />} />
         <Route path="members" element={<MembersPage />} />
+        <Route path="applications" element={<ApplicationsPage />} />
         <Route path="messages" element={<MessagesPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>

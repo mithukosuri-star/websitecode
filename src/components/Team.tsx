@@ -11,10 +11,11 @@ import {
   Phone,
   Sparkles,
 } from 'lucide-react';
-import { AMBIENT_CONSTELLATION_DOTS, CLUB } from '../data/clubData';
+import { AMBIENT_CONSTELLATION_DOTS } from '../data/clubData';
 import type { MemberGroup } from '../admin/lib/types';
 import { usePublicMembers, type PublicConstellationNode } from '../lib/publicMembers';
 import { getInitials, usePrefersReducedMotion } from '../lib/utils';
+import { openJoinClubModal } from '../lib/joinModal';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
 import { FluidTabs } from './ui/WatermelonPrimitives';
 
@@ -726,15 +727,14 @@ export function Team() {
                 </div>
 
                 <div className="mt-6 border-t border-white/8 pt-4">
-                  <a
-                    href={CLUB.membersUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="group inline-flex items-center gap-2 font-mono-tech text-[10.5px] tracking-[0.22em] text-violet-soft uppercase transition-colors hover:text-white"
+                  <button
+                    type="button"
+                    onClick={() => openJoinClubModal()}
+                    className="group inline-flex cursor-pointer items-center gap-2 font-mono-tech text-[10.5px] tracking-[0.22em] text-violet-soft uppercase transition-colors hover:text-white"
                   >
-                    <span>Explore 101+ member directory</span>
+                    <span>Apply to join the club roster</span>
                     <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  </a>
+                  </button>
                 </div>
               </div>
             )}
