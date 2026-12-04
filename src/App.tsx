@@ -14,6 +14,7 @@ import { Join } from './components/Join';
 import { TerminalSection } from './components/TerminalSection';
 import { Contact } from './components/Contact';
 import { Footer } from './components/Footer';
+import { JoinClubModal } from './components/JoinClubModal';
 import { GitHubSky } from '@/components/ui/git-hub-sky';
 import { usePublicEvents } from './lib/publicEvents';
 
@@ -109,6 +110,7 @@ function App() {
       </main>
 
       <Footer />
+      <JoinClubModal />
     </div>
   );
 }

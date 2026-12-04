@@ -256,7 +256,7 @@ export const COMMANDS: ShellCommand[] = [
         kv('runtime', 'React + TypeScript + Vite', 'default'),
         kv('graphics', 'Three.js point clouds & WebGL sculpture', 'default'),
         kv('motion', 'Framer Motion', 'default'),
-        kv('source', 'club data verified from codersclub.abvicky.in', 'muted'),
+        kv('source', 'Coders’ Club BBIT official web portal', 'muted'),
       ],
     }),
   },

@@ -11,7 +11,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { CLUB, HALL_OF_FAME } from '../data/clubData';
+import { HALL_OF_FAME } from '../data/clubData';
 import { parseGoogleFormInput } from '../lib/googleForms';
 import {
   usePublicEvents,
@@ -20,6 +20,7 @@ import {
 } from '../lib/publicEvents';
 import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
 import { EventBuiltInRegistrationModal, EventGoogleFormModal } from './EventFormModal';
+import { openJoinClubModal } from '../lib/joinModal';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
 import { FluidTabs } from './ui/WatermelonPrimitives';
 
@@ -379,14 +380,13 @@ export function Events({ eventsState }: { eventsState?: PublicEventsState }) {
                 </div>
 
                 <div className="mt-6 border-t border-white/8 pt-4">
-                  <a
-                    href={CLUB.eventsUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="group inline-flex items-center gap-2 font-mono-tech text-[11px] tracking-[0.22em] text-violet-soft uppercase transition-colors hover:text-white"
+                  <button
+                    type="button"
+                    onClick={() => openJoinClubModal()}
+                    className="group inline-flex cursor-pointer items-center gap-2 font-mono-tech text-[11px] tracking-[0.22em] text-violet-soft uppercase transition-colors hover:text-white"
                   >
-                    <span>Open event registry</span>
-                  </a>
+                    <span>Join the club for session updates</span>
+                  </button>
                 </div>
               </div>
             )}
