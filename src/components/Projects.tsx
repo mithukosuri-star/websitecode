@@ -4,7 +4,9 @@ import { ArrowUpRight, Calendar, CheckCircle2, CodeXml, Copy, Users } from 'luci
 import { useState } from 'react';
 import type { ProjectItem } from '../data/clubData';
 import type { Project } from '../admin/lib/types';
-import { isSupabaseConfigured, mediaUrl, supabase } from '../admin/lib/supabase';
+import { isSupabaseConfigured, mediaUrl } from '../lib/supabase';
+import { fetchPublicProjects } from '../lib/publicApi';
+import { safeExternalUrl, safeImageUrl } from '../lib/safeUrl';
 import { useIsMobile, usePrefersReducedMotion } from '../lib/utils';
 import { openJoinClubModal } from '../lib/joinModal';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
@@ -83,6 +85,39 @@ function PipelinePanel({ project }: { project: ProjectItem }) {
   );
 }
 
+function sanitizeStack(value: Project['stack']): ProjectItem['stack'] {
+  if (!Array.isArray(value)) return [{ name: 'Stack TBA', share: 0 }];
+  const clean = value
+    .filter((s): s is { name: string; share: number } => Boolean(s && typeof s.name === 'string'))
+    .map((s) => ({
+      name: s.name.slice(0, 60),
+      share: Math.min(100, Math.max(0, Number(s.share) || 0)),
+    }))
+    .slice(0, 30);
+  return clean.length ? clean : [{ name: 'Stack TBA', share: 0 }];
+}
+
+function sanitizeLinks(value: Project['links']): ProjectItem['links'] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((l): l is { label: string; href: string } => Boolean(l && typeof l.href === 'string'))
+    .map((l) => ({ label: String(l.label ?? 'Link').slice(0, 80), href: safeExternalUrl(l.href) }))
+    .filter((l): l is { label: string; href: string } => Boolean(l.href))
+    .slice(0, 12);
+}
+
+function sanitizePipeline(value: Project['pipeline']): ProjectItem['pipeline'] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 30).map((step, i) => ({
+    id: String(i),
+    label: String(step?.label ?? '').slice(0, 120),
+    detail: String(step?.detail ?? '').slice(0, 500),
+    progress: Math.min(100, Math.max(0, Number(step?.progress) || 0)),
+    status: step?.status === 'verified' ? 'verified' : 'ready',
+    metric: String(step?.metric ?? '').slice(0, 60),
+  }));
+}
+
 export function Projects() {
   const reduced = usePrefersReducedMotion();
   const isMobile = useIsMobile(768);
@@ -92,29 +127,36 @@ export function Projects() {
   const [error, setError] = useState<string | null>(isSupabaseConfigured ? null : 'Project inventory is not configured.');
   const load = useCallback(async () => {
     if (!isSupabaseConfigured) return;
-    const { data, error: err } = await supabase.from('projects').select('*')
-      .order('featured', { ascending: false }).order('sort_order', { ascending: true });
-    if (err) setError('Unable to load projects. Please try again later.');
-    else { setProjects((data ?? []) as Project[]); setError(null); }
-    setLoading(false);
+    try {
+      const { data, error: err } = await fetchPublicProjects();
+      if (err) setError('Unable to load projects. Please try again later.');
+      else { setProjects(data); setError(null); }
+    } catch {
+      setError('Unable to load projects. Please try again later.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
   useEffect(() => {
-    // The request resolves asynchronously before updating state.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-    window.addEventListener('focus', load);
-    return () => window.removeEventListener('focus', load);
+    let cancelled = false;
+    const run = () => {
+      if (!cancelled) void load();
+    };
+    run();
+    window.addEventListener('focus', run);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', run);
+    };
   }, [load]);
   const row = projects[0];
   const project: ProjectItem | null = row ? {
     id: row.id, title: row.title, status: row.status, year: row.year, domain: row.domain,
     summary: row.summary, contributors: row.contributors, cloneCmd: row.clone_cmd,
-    stack: Array.isArray(row.stack) && row.stack.length ? row.stack : [{ name: 'Stack TBA', share: 0 }],
-    links: Array.isArray(row.links) ? row.links.filter((link) => /^https?:\/\//i.test(link.href)) : [],
-    image: row.image_url || mediaUrl(row.image_path) || '/logo.svg',
-    pipeline: Array.isArray(row.pipeline) ? row.pipeline.map((step, i) => ({
-      ...step, id: String(i), status: step.status === 'verified' ? 'verified' : 'ready',
-    })) : [],
+    stack: sanitizeStack(row.stack),
+    links: sanitizeLinks(row.links),
+    image: safeImageUrl(row.image_url) || mediaUrl(row.image_path) || '/logo.svg',
+    pipeline: sanitizePipeline(row.pipeline),
   } : null;
 
   const sectionRef = useRef<HTMLDivElement | null>(null);
@@ -329,7 +371,7 @@ export function Projects() {
                       key={link.href}
                       href={link.href}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className={`group/btn inline-flex items-center gap-2 rounded-full px-5 py-3 text-[12px] font-semibold tracking-[0.14em] uppercase transition-all duration-300 ${
                         idx === 0
                           ? 'bg-white text-ink hover:bg-violet-soft'
@@ -359,7 +401,7 @@ export function Projects() {
                 <h3 className="mt-3 font-display text-2xl font-semibold text-white">{item.title}</h3>
                 <p className="mt-3 text-sm text-mist">{item.summary}</p>
                 <div className="mt-4 flex flex-wrap gap-4">
-                  {Array.isArray(item.links) && item.links.filter((link) => /^https?:\/\//i.test(link.href)).map((link, i) => (
+                  {sanitizeLinks(item.links).map((link, i) => (
                     <a key={`${link.href}-${i}`} href={link.href} target="_blank" rel="noopener noreferrer" className="text-sm text-violet-soft hover:text-white">{link.label} ↗</a>
                   ))}
                 </div>

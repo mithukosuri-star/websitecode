@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { isSupabaseConfigured, mediaUrl, supabase } from '../admin/lib/supabase';
+import { isSupabaseConfigured, mediaUrl } from './supabase';
 import type { ClubEvent } from '../admin/lib/types';
 import { parseGoogleFormInput } from './googleForms';
+import { fetchPublicEvents } from './publicApi';
+import { safeImageUrl } from './safeUrl';
 
 export interface PublicEventItem {
   id: string;
@@ -54,11 +56,13 @@ function mapClubEvent(row: ClubEvent): PublicEventItem {
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     location: row.location || 'BBIT',
-    posterUrl: row.poster_url || mediaUrl(row.poster_path),
+    posterUrl: safeImageUrl(row.poster_url) || mediaUrl(row.poster_path),
     capacity: row.capacity,
     registrationOpen: Boolean(row.registration_open),
     googleFormUrl: parsedForm.valid ? parsedForm.normalizedUrl : null,
-    extras: Array.isArray(row.extras) ? row.extras : [],
+    extras: Array.isArray(row.extras)
+      ? row.extras.filter((x): x is string => typeof x === 'string').slice(0, 12)
+      : [],
   };
 }
 
@@ -82,32 +86,44 @@ export function usePublicEvents(): PublicEventsState {
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
   const [now, setNow] = useState<number>(() => new Date().getTime());
 
-  const load = useCallback(async () => {
-    if (!isSupabaseConfigured) return;
-    const { data, error } = await supabase
-      .from('events')
-      .select('*')
-      .order('starts_at', { ascending: false });
-
-    setNow(new Date().getTime());
-    if (!error && Array.isArray(data)) {
-      setLiveRows(data as ClubEvent[]);
-    }
-    setLoading(false);
-  }, []);
-
   useEffect(() => {
     if (!isSupabaseConfigured) return;
-    // State updates happen asynchronously after the Supabase fetch resolves.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
+    let cancelled = false;
 
+    const load = async () => {
+      try {
+        const { data, error } = await fetchPublicEvents();
+        if (cancelled) return;
+        setNow(Date.now());
+        if (!error) setLiveRows(data);
+      } catch {
+        // Keep last known events on transient network/timeout failures.
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void load();
     const onFocus = () => {
       void load();
     };
     window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
-  }, [load]);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', onFocus);
+    };
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!isSupabaseConfigured) return;
+    try {
+      const { data, error } = await fetchPublicEvents();
+      setNow(Date.now());
+      if (!error) setLiveRows(data);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   const events = useMemo(() => {
     // Only display events actually created/managed in the Admin console (`public.events`).

@@ -15,6 +15,7 @@ import { AMBIENT_CONSTELLATION_DOTS } from '../data/clubData';
 import type { MemberGroup } from '../admin/lib/types';
 import { usePublicMembers, type PublicConstellationNode } from '../lib/publicMembers';
 import { getInitials, usePrefersReducedMotion } from '../lib/utils';
+import { safeMailto } from '../lib/safeUrl';
 import { openJoinClubModal } from '../lib/joinModal';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
 import { FluidTabs } from './ui/WatermelonPrimitives';
@@ -47,6 +48,7 @@ function MemberSocialLinks({
     Boolean(member.instagramUrl);
 
   if (!hasAny) return null;
+  const mailto = safeMailto(member.email);
 
   const btnClass = compact
     ? 'inline-flex items-center gap-1 rounded-md border border-white/12 bg-white/[0.04] px-2 py-1 font-mono-tech text-[9.5px] text-white/75 transition-colors hover:border-violet/50 hover:text-white'
@@ -54,8 +56,8 @@ function MemberSocialLinks({
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {member.email && (
-        <a href={`mailto:${member.email}`} className={btnClass} title={member.email}>
+      {mailto && (
+        <a href={mailto} className={btnClass} title={member.email ?? undefined}>
           <Mail className="h-3 w-3 text-violet-soft" />
           <span className="max-w-[155px] truncate">{compact ? 'Email' : member.email}</span>
         </a>

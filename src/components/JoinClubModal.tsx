@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, CheckCircle2, Loader2, Send, Sparkles, X } from 'lucide-react';
 import { CLUB } from '../data/clubData';
-import { errorMessage, isSupabaseConfigured, supabase } from '../admin/lib/supabase';
+import { isSupabaseConfigured, publicFormError } from '../lib/supabase';
+import { submitJoinApplication } from '../lib/publicApi';
 import { JOIN_MODAL_EVENT, type OpenJoinModalPayload } from '../lib/joinModal';
 import { EASE_OUT_EXPO } from '../lib/utils';
 import { useDialogFocus } from '../lib/useDialogFocus';
@@ -31,6 +32,7 @@ export function JoinClubModal() {
   const [domain, setDomain] = useState('Web Development');
   const [archetype, setArchetype] = useState('');
   const [motivation, setMotivation] = useState('');
+  const [website, setWebsite] = useState(''); // honeypot
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,28 +89,37 @@ export function JoinClubModal() {
       return;
     }
 
-    setSubmitting(true);
-    const { error: insertErr } = await supabase.from('join_applications').insert({
-      name: trimmedName.slice(0, 120),
-      email: trimmedEmail.slice(0, 160),
-      phone: phone.trim().slice(0, 24),
-      roll_number: rollNumber.trim().slice(0, 40),
-      department: department.trim().slice(0, 80),
-      year: year.trim().slice(0, 20),
-      domain: domain.trim().slice(0, 60),
-      motivation: motivation.trim().slice(0, 1000),
-      archetype: archetype.trim().slice(0, 80),
-      status: 'new',
-      source: 'website',
-    });
-    setSubmitting(false);
-
-    if (insertErr) {
-      setError(errorMessage(insertErr, 'Could not submit your application. Please try again.'));
+    if (website.trim()) {
+      setSubmitted(true);
       return;
     }
 
-    setSubmitted(true);
+    setSubmitting(true);
+    try {
+      const { error: insertErr } = await submitJoinApplication({
+        name: trimmedName,
+        email: trimmedEmail,
+        phone,
+        rollNumber,
+        department,
+        year,
+        domain,
+        motivation,
+        archetype,
+        website,
+      });
+
+      if (insertErr) {
+        setError(publicFormError(insertErr, 'Could not submit your application. Please try again.'));
+        return;
+      }
+
+      setSubmitted(true);
+    } catch {
+      setError('Could not submit your application. Please check your connection and try again.');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -199,6 +210,17 @@ export function JoinClubModal() {
                       {error}
                     </div>
                   )}
+
+                  <input
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                    className="hidden"
+                    aria-hidden="true"
+                  />
 
                   {archetype && (
                     <div className="flex items-center justify-between rounded-xl border border-violet/30 bg-violet/10 px-3.5 py-2">

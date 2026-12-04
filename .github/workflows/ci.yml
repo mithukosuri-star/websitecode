@@ -15,3 +15,13 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npm run verify:bundle
+      - name: Verify build refuses secrets in public env prefixes
+        shell: bash
+        run: |
+          if VITE_SUPABASE_SERVICE_ROLE_KEY="sb_secret_CI_negative_test_0123456789" npx vite build --logLevel error > /tmp/secret-build.log 2>&1; then
+            echo "Build unexpectedly succeeded with a secret VITE_ variable!"
+            exit 1
+          fi
+          grep -q "Refusing to build" /tmp/secret-build.log
+      - run: npm audit --audit-level=high

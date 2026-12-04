@@ -12,7 +12,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { errorMessage, supabase } from '../admin/lib/supabase';
+import { publicFormError } from '../lib/supabase';
+import { submitEventRegistration } from '../lib/publicApi';
 import { parseGoogleFormInput } from '../lib/googleForms';
 import type { PublicEventItem } from '../lib/publicEvents';
 import { EASE_OUT_EXPO } from '../lib/utils';
@@ -154,6 +155,8 @@ export function EventGoogleFormModal({
                 <iframe
                   src={formInfo.embedUrl}
                   title={`Google Form for ${event.title}`}
+                  sandbox="allow-forms allow-scripts allow-same-origin allow-popups"
+                  referrerPolicy="strict-origin-when-cross-origin"
                   onLoad={() => setLoadedUrl(formInfo.embedUrl)}
                   className="h-[68vh] w-full border-0 sm:h-[72vh]"
                 />
@@ -253,29 +256,30 @@ export function EventBuiltInRegistrationModal({
     }
 
     setSubmitting(true);
-    const { error: insertErr } = await supabase.from('event_registrations').insert({
-      event_id: event.id,
-      name: trimmedName,
-      email: trimmedEmail,
-      phone: phone.trim(),
-      roll_number: rollNumber.trim(),
-      department,
-      year,
-      notes: notes.trim(),
-    });
-    setSubmitting(false);
+    try {
+      const { error: insertErr } = await submitEventRegistration({
+        eventId: event.id,
+        name: trimmedName,
+        email: trimmedEmail,
+        phone,
+        rollNumber,
+        department,
+        year,
+        notes,
+        website,
+      });
 
-    if (insertErr) {
-      const msg = errorMessage(insertErr, 'Could not submit registration.');
-      setError(
-        /already exists/i.test(msg)
-          ? 'This email is already registered for this event.'
-          : msg
-      );
-      return;
+      if (insertErr) {
+        setError(publicFormError(insertErr, 'Could not submit registration.'));
+        return;
+      }
+
+      setSubmittedForId(event.id);
+    } catch {
+      setError('Could not submit registration. Please check your connection and try again.');
+    } finally {
+      setSubmitting(false);
     }
-
-    setSubmittedForId(event.id);
   }
 
   return (
@@ -382,6 +386,7 @@ export function EventBuiltInRegistrationModal({
                     <input
                       type="email"
                       required
+                      maxLength={160}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@college.edu"
@@ -397,6 +402,7 @@ export function EventBuiltInRegistrationModal({
                     </span>
                     <input
                       type="text"
+                      maxLength={40}
                       value={rollNumber}
                       onChange={(e) => setRollNumber(e.target.value)}
                       placeholder="CSE/2025/042"
@@ -409,6 +415,7 @@ export function EventBuiltInRegistrationModal({
                     </span>
                     <input
                       type="tel"
+                      maxLength={40}
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+91 98765 43210"

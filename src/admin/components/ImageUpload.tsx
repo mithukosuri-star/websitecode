@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { ImageIcon, Loader2, Trash2, Upload } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { mediaUrl } from '../lib/supabase';
-import { removeImage, uploadImage } from '../lib/hooks';
+import { ALLOWED_IMAGE_TYPES, removeImage, uploadImage } from '../lib/hooks';
+import { safeImageUrl } from '../../lib/safeUrl';
 import { Button } from './ui';
 
 /**
@@ -31,7 +32,7 @@ export function ImageUpload({
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const preview = url || mediaUrl(value);
+  const preview = safeImageUrl(url) || mediaUrl(value);
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
@@ -111,7 +112,7 @@ export function ImageUpload({
         <input
           ref={inputRef}
           type="file"
-          accept="image/*"
+          accept={Object.keys(ALLOWED_IMAGE_TYPES).join(',')}
           className="hidden"
           onChange={(e) => void handleFile(e.target.files?.[0])}
         />

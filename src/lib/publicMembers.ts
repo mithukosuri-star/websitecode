@@ -6,8 +6,10 @@ import {
   FACULTY_MENTORS,
   LEADERSHIP,
 } from '../data/clubData';
-import { isSupabaseConfigured, mediaUrl, supabase } from '../admin/lib/supabase';
-import type { Member, MemberGroup } from '../admin/lib/types';
+import { isSupabaseConfigured, mediaUrl } from './supabase';
+import type { MemberGroup } from '../admin/lib/types';
+import { fetchPublicMembers, type PublicMemberRow } from './publicApi';
+import { safeDomToken, safeExternalUrl, safeImageUrl } from './safeUrl';
 
 export interface PublicConstellationNode {
   id: string;
@@ -41,10 +43,7 @@ const GROUP_RADIUS: Record<MemberGroup, number> = {
 };
 
 function normalizeUrl(raw: string | null | undefined): string | null {
-  const trimmed = (raw ?? '').trim();
-  if (!trimmed) return null;
-  if (/^(https?:\/\/|\/)/i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
+  return safeExternalUrl(raw, { allowBareDomain: true });
 }
 
 export function computeAutoNodePosition(
@@ -117,15 +116,17 @@ function buildFallbackMembers(): PublicConstellationNode[] {
 
 const FALLBACK_NODES = buildFallbackMembers();
 
-function mapLiveMembers(rows: Member[]): PublicConstellationNode[] {
+function mapLiveMembers(rows: PublicMemberRow[]): PublicConstellationNode[] {
   if (rows.length === 0) return [];
 
   const fallbackByKey = new Map(FALLBACK_NODES.map((n) => [n.id, n]));
   const fallbackByName = new Map(FALLBACK_NODES.map((n) => [n.name.toLowerCase(), n]));
 
+  const canonicalKeyOf = (row: PublicMemberRow) => safeDomToken(row.constellation_key, row.id);
+
   const aliasToCanonical = new Map<string, string>();
   for (const row of rows) {
-    const canonical = row.constellation_key?.trim() || row.id;
+    const canonical = canonicalKeyOf(row);
     aliasToCanonical.set(canonical, canonical);
     aliasToCanonical.set(row.id, canonical);
     if (row.constellation_key?.trim()) {
@@ -141,10 +142,9 @@ function mapLiveMembers(rows: Member[]): PublicConstellationNode[] {
   }
 
   const mapped: PublicConstellationNode[] = rows.map((row, idx) => {
-    const canonicalId = row.constellation_key?.trim() || row.id;
+    const canonicalId = canonicalKeyOf(row);
     const fb =
-      (row.constellation_key ? fallbackByKey.get(row.constellation_key) : undefined) ??
-      fallbackByName.get(row.name.trim().toLowerCase());
+      fallbackByKey.get(canonicalId) ?? fallbackByName.get(row.name.trim().toLowerCase());
 
     let x: number;
     let y: number;
@@ -162,7 +162,7 @@ function mapLiveMembers(rows: Member[]): PublicConstellationNode[] {
       placed.push(auto);
     }
 
-    const uploadedUrl = mediaUrl(row.photo_path) || row.photo_url?.trim() || fb?.photoUrl || null;
+    const uploadedUrl = mediaUrl(row.photo_path) || safeImageUrl(row.photo_url) || fb?.photoUrl || null;
     const rawConnections = Array.isArray(row.connect_to) ? row.connect_to : [];
     const resolvedConnections = rawConnections
       .map((target) => aliasToCanonical.get(String(target)) ?? null)
@@ -181,8 +181,9 @@ function mapLiveMembers(rows: Member[]): PublicConstellationNode[] {
       department: row.department || '',
       year: row.year || '',
       bio: row.bio || fb?.bio || '',
-      email: row.email?.trim() || null,
-      phone: row.phone?.trim() || null,
+      // Private contact columns never leave the database on public reads.
+      email: null,
+      phone: null,
       githubUrl: normalizeUrl(row.github_url),
       linkedinUrl: normalizeUrl(row.linkedin_url),
       instagramUrl: normalizeUrl(row.instagram_url),
@@ -233,39 +234,45 @@ export interface PublicMembersState {
 }
 
 export function usePublicMembers(): PublicMembersState {
-  const [rows, setRows] = useState<Member[]>([]);
+  const [rows, setRows] = useState<PublicMemberRow[]>([]);
   const [error, setError] = useState<string | null>(isSupabaseConfigured ? null : 'Team roster is not configured.');
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
 
   const load = useCallback(async () => {
     if (!isSupabaseConfigured) return;
-    const { data, error } = await supabase
-      .from('public_members')
-      .select('*')
-      .eq('is_active', true)
-      .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: true });
-
-    if (!error && Array.isArray(data)) {
-      setRows(data as Member[]);
-      setError(null);
-    } else {
-      setRows([]);
-      setError(error?.message ?? 'Could not load members.');
+    try {
+      const { data, error: err } = await fetchPublicMembers();
+      if (!err) {
+        setRows(data);
+        setError(null);
+      } else {
+        setRows([]);
+        setError('Could not load members.');
+      }
+    } catch {
+      setError('Could not load members.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
+    let cancelled = false;
+    const run = async () => {
+      if (cancelled) return;
+      await load();
+    };
+    void run();
 
     const onFocus = () => {
-      void load();
+      void run();
     };
     window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', onFocus);
+    };
   }, [load]);
 
   const allMembers = useMemo(() => mapLiveMembers(rows), [rows]);

@@ -18,6 +18,7 @@ import { useToasts } from '../lib/hooks';
 import { useCollection, matchesQuery } from '../lib/useCollection';
 import { MEMBER_GROUPS, type Member, type MemberGroup } from '../lib/types';
 import { computeAutoNodePosition } from '../../lib/publicMembers';
+import { safeExternalUrl, safeImageUrl, safeMailto } from '../../lib/safeUrl';
 import {
   Badge,
   Button,
@@ -203,27 +204,54 @@ export function MembersPage() {
       setFormError('A member name is required.');
       return;
     }
+    if (draft.email.trim() && !safeMailto(draft.email)) {
+      setFormError('Please enter a valid email address (or leave it empty).');
+      return;
+    }
+    const socialEntries = [
+      ['GitHub URL', draft.github_url],
+      ['LinkedIn URL', draft.linkedin_url],
+      ['Instagram / Portfolio URL', draft.instagram_url],
+    ] as const;
+    const cleanedSocials: Record<string, string | null> = {};
+    for (const [label, value] of socialEntries) {
+      if (!value.trim()) {
+        cleanedSocials[label] = null;
+        continue;
+      }
+      const parsed = safeExternalUrl(value, { allowBareDomain: true });
+      if (!parsed) {
+        setFormError(`${label} must be a valid https:// URL.`);
+        return;
+      }
+      cleanedSocials[label] = parsed;
+    }
+    if (draft.photo_url && !draft.photo_path && !safeImageUrl(draft.photo_url)) {
+      setFormError('Image URL must be an https:// URL or a same-origin /path.');
+      return;
+    }
+
     setSaving(true);
     const payload = {
-      name: draft.name.trim(),
-      email: draft.email.trim() || null,
-      phone: draft.phone.trim(),
-      role: draft.role.trim() || 'Member',
+      name: draft.name.trim().slice(0, 120),
+      email: draft.email.trim().toLowerCase() || null,
+      phone: draft.phone.trim().slice(0, 80),
+      role: (draft.role.trim() || 'Member').slice(0, 160),
       group_name: draft.group_name,
-      department: draft.department.trim(),
-      year: draft.year.trim(),
-      bio: draft.bio.trim(),
-      github_url: draft.github_url.trim() || null,
-      linkedin_url: draft.linkedin_url.trim() || null,
-      instagram_url: draft.instagram_url.trim() || null,
+      department: draft.department.trim().slice(0, 120),
+      year: draft.year.trim().slice(0, 60),
+      bio: draft.bio.trim().slice(0, 2000),
+      github_url: cleanedSocials['GitHub URL'],
+      linkedin_url: cleanedSocials['LinkedIn URL'],
+      instagram_url: cleanedSocials['Instagram / Portfolio URL'],
       is_active: draft.is_active,
       show_in_constellation: draft.show_in_constellation,
       node_x: draft.show_in_constellation ? draft.node_x : null,
       node_y: draft.show_in_constellation ? draft.node_y : null,
-      connect_to: draft.connect_to,
+      connect_to: draft.connect_to.slice(0, 40),
       photo_path: draft.photo_path,
-      photo_url: draft.photo_url?.trim() || null,
-      sort_order: Number.isFinite(draft.sort_order) ? draft.sort_order : 0,
+      photo_url: draft.photo_path ? null : draft.photo_url ? safeImageUrl(draft.photo_url) : null,
+      sort_order: Number.isFinite(draft.sort_order) ? Math.max(-100000, Math.min(100000, Math.trunc(draft.sort_order))) : 0,
     };
 
     const { error: err } = editing
@@ -256,7 +284,7 @@ export function MembersPage() {
 
   const activeDraftX = draft.node_x ?? previewAutoCoords.x;
   const activeDraftY = draft.node_y ?? previewAutoCoords.y;
-  const draftPhotoPreview = mediaUrl(draft.photo_path) || draft.photo_url?.trim() || null;
+  const draftPhotoPreview = mediaUrl(draft.photo_path) || safeImageUrl(draft.photo_url);
 
   return (
     <>
@@ -357,7 +385,11 @@ export function MembersPage() {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {filtered.map((member) => {
-                  const photo = mediaUrl(member.photo_path) || member.photo_url;
+                  const photo = mediaUrl(member.photo_path) || safeImageUrl(member.photo_url);
+                  const mailto = safeMailto(member.email);
+                  const github = safeExternalUrl(member.github_url, { allowBareDomain: true });
+                  const linkedin = safeExternalUrl(member.linkedin_url, { allowBareDomain: true });
+                  const instagram = safeExternalUrl(member.instagram_url, { allowBareDomain: true });
                   const inConstellation = member.show_in_constellation !== false;
                   return (
                     <tr key={member.id} className="group transition-colors hover:bg-white/[0.025]">
@@ -440,18 +472,18 @@ export function MembersPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1 opacity-70 transition-opacity group-hover:opacity-100">
-                          {member.email && (
+                          {mailto && (
                             <a
-                              href={`mailto:${member.email}`}
+                              href={mailto}
                               aria-label="Email member"
                               className="rounded-md p-1.5 text-white/40 hover:bg-white/8 hover:text-white"
                             >
                               <Mail className="size-3.5" />
                             </a>
                           )}
-                          {member.github_url && (
+                          {github && (
                             <a
-                              href={member.github_url}
+                              href={github}
                               target="_blank"
                               rel="noreferrer noopener"
                               aria-label="GitHub profile"
@@ -460,9 +492,9 @@ export function MembersPage() {
                               <Github className="size-3.5" />
                             </a>
                           )}
-                          {member.linkedin_url && (
+                          {linkedin && (
                             <a
-                              href={member.linkedin_url}
+                              href={linkedin}
                               target="_blank"
                               rel="noreferrer noopener"
                               aria-label="LinkedIn profile"
@@ -471,9 +503,9 @@ export function MembersPage() {
                               <Linkedin className="size-3.5" />
                             </a>
                           )}
-                          {member.instagram_url && (
+                          {instagram && (
                             <a
-                              href={member.instagram_url}
+                              href={instagram}
                               target="_blank"
                               rel="noreferrer noopener"
                               aria-label="Instagram or portfolio"
@@ -628,6 +660,7 @@ export function MembersPage() {
           >
             <Textarea
               rows={3}
+              maxLength={2000}
               value={draft.bio}
               onChange={(e) => setDraft({ ...draft, bio: e.target.value })}
               placeholder="Domains, achievements, hackathon wins, or what they build at Coders' Club…"
@@ -635,16 +668,18 @@ export function MembersPage() {
           </Field>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Email">
+            <Field label="Email" hint="Admin-only — never exposed publicly.">
               <Input
                 type="email"
+                maxLength={160}
                 value={draft.email}
                 onChange={(e) => setDraft({ ...draft, email: e.target.value })}
                 placeholder="member@bbit.ac.in"
               />
             </Field>
-            <Field label="Phone / Discord Handle (optional)">
+            <Field label="Phone / Discord Handle (optional)" hint="Admin-only.">
               <Input
+                maxLength={80}
                 value={draft.phone}
                 onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
                 placeholder="+91 … or @handle"
@@ -833,7 +868,7 @@ export function MembersPage() {
                 checked={draft.is_active}
                 onChange={(is_active) => setDraft({ ...draft, is_active })}
                 label="Visible on the public site"
-                description="Hidden members stay in the database but are excluded by RLS from public reads."
+                description="Hidden members are excluded from the curated public view. Email and phone always stay private."
               />
             </div>
             <div className="sm:col-span-4">
