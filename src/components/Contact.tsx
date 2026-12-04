@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Check, Copy, Globe, MapPin, Send } from 'lucide-react';
 import { ArrowUpRight } from 'lucide-react';
 import { CLUB } from '../data/clubData';
-import { isSupabaseConfigured, supabase } from '../admin/lib/supabase';
+import { isSupabaseConfigured, publicFormError } from '../lib/supabase';
+import { submitContactMessage } from '../lib/publicApi';
 import { Eyebrow, Reveal, WordReveal } from './ui/Reveal';
 import { ShimmerButton } from './ui/WatermelonPrimitives';
 
@@ -11,6 +12,7 @@ export function Contact() {
   const [name, setName] = useState('');
   const [handle, setHandle] = useState('');
   const [message, setMessage] = useState('');
+  const [website, setWebsite] = useState(''); // honeypot
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState('');
 
@@ -28,15 +30,22 @@ export function Contact() {
     e.preventDefault();
     setFeedback('');
     if (!message.trim()) { setFeedback('Please enter a message.'); return; }
+    if (website.trim()) { setFeedback('Message sent. Thank you!'); return; }
     if (!isSupabaseConfigured) { setFeedback('The inbox is unavailable. Please email us instead.'); return; }
     setSending(true);
-    const { error } = await supabase.from('contact_messages').insert({
-      name: name.trim(), handle: handle.trim(), message: message.trim(),
-    });
-    setSending(false);
-    if (error) { setFeedback('Could not send your message. Please try again or email us.'); return; }
-    setFeedback('Message sent. Thank you!');
-    setName(''); setHandle(''); setMessage('');
+    try {
+      const { error } = await submitContactMessage({ name, handle, message, website });
+      if (error) {
+        setFeedback(publicFormError(error, 'Could not send your message. Please try again or email us.'));
+        return;
+      }
+      setFeedback('Message sent. Thank you!');
+      setName(''); setHandle(''); setMessage('');
+    } catch {
+      setFeedback('Could not send your message. Please try again or email us.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -98,7 +107,7 @@ export function Contact() {
                       <a
                         href={s.href}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="group flex items-center justify-between gap-3 text-sm text-white/85 transition-colors hover:text-violet-soft"
                       >
                         <span>{s.label}</span>
@@ -124,6 +133,16 @@ export function Contact() {
                 Send a message directly to the club inbox, or email us using the address on this page.
               </p>
               <form onSubmit={onSubmit} className="mt-6 space-y-4">
+                <input
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  className="hidden"
+                  aria-hidden="true"
+                />
                 <div>
                   <label htmlFor="contact-name" className="block font-mono-tech text-[10px] tracking-[0.22em] text-white/45 uppercase">
                     Your name

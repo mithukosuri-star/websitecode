@@ -83,7 +83,7 @@ export function parseGoogleFormInput(rawInput: string | null | undefined): Parse
     return INVALID_RESULT(DEFAULT_ERROR);
   }
 
-  if (parsed.protocol !== 'https:') {
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
     return INVALID_RESULT(DEFAULT_ERROR);
   }
 
@@ -92,7 +92,7 @@ export function parseGoogleFormInput(rawInput: string | null | undefined): Parse
   // 1. Short link: https://forms.gle/<code...>
   if (host === 'forms.gle') {
     const slug = parsed.pathname.replace(/^\/+|\/+$/g, '');
-    if (!slug || slug.includes('/')) {
+    if (!/^[a-zA-Z0-9_-]{5,80}$/.test(slug)) {
       return INVALID_RESULT('That forms.gle short link looks incomplete.');
     }
     const cleanShort = `https://forms.gle/${slug}`;
@@ -126,9 +126,11 @@ export function parseGoogleFormInput(rawInput: string | null | undefined): Parse
 
     // Keep pre-filled `entry.*` query parameters if the organizer configured any.
     const cleanParams = new URLSearchParams();
+    let keptParams = 0;
     parsed.searchParams.forEach((value, key) => {
-      if (key.startsWith('entry.')) {
-        cleanParams.append(key, value);
+      if (/^entry\.[a-zA-Z0-9_]{1,40}$/.test(key) && keptParams < 30) {
+        cleanParams.append(key, value.slice(0, 500));
+        keptParams += 1;
       }
     });
 

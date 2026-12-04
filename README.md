@@ -1,6 +1,6 @@
 # Coders' Club BBIT website
 
-React, TypeScript and Vite power the public site and the `/admin` dashboard. Supabase provides authentication, data, row-level security (RLS) and public image storage; Vercel serves the SPA.
+React, TypeScript and Vite power the public site and the `/admin` dashboard. Supabase provides authentication, curated public views, validated RPCs, row-level security (RLS) and raster image storage; Vercel serves the SPA.
 
 ## Local development
 
@@ -13,18 +13,27 @@ cp .env.example .env
 npm run dev
 ```
 
-Visit the URL printed by Vite; the dashboard is at `/admin`. Without Supabase configuration, database-backed sections and forms are unavailable. All `VITE_` values are public: **never put a service-role key, password or other secret there**.
+Visit the URL printed by Vite; the dashboard is at `/admin`. Without Supabase configuration, database-backed sections and forms are unavailable.
+
+**Only three public variables are allowlisted:** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_SUPABASE_PUBLISHABLE_KEY`. All `VITE_` values are shipped to browsers: **never put a service-role key, `sb_secret_` key, password or other secret there**. The build refuses unknown `VITE_*` vars, `NEXT_PUBLIC_*` vars, and privileged Supabase keys, and `npm run verify:bundle` scans `dist/` after every build.
 
 ```sh
 npm run lint
-npm test                 # offline unit tests
-npm run build
+npm test                 # offline unit tests (URL/CSV/env-guard/CSP)
+npm run build            # tsc -b && vite build && verify-bundle
 ```
 
-CI runs these three checks. See [supabase/README.md](supabase/README.md) for migrations, policies, provisioning, integration tests and deployment precautions.
+CI runs lint, unit tests, build, bundle verification, negative secret/allowlist build tests, and `npm audit --audit-level=high`. See [supabase/README.md](supabase/README.md) for migrations, security boundaries, Edge Function secrets, Auth settings, integration tests and deployment precautions.
+
+## Security boundary at a glance
+
+- **Public reads** use three `security_barrier` views (`public_events`, `public_projects`, `public_members`) via an anonymous client that never persists sessions (`src/lib/supabase.ts`). Anonymous callers have **zero grants** on base tables. Member `bio` is public; member `email` and `phone` are **admin-only**.
+- **Public writes** (contact, join application, built-in event registration) go through the `public-submit` Edge Function (Origin allowlist, 16 KB body cap, per-IP rate limit, optional Cloudflare Turnstile), which forwards with the caller's public key to validated, honeypot-aware, rate-limited `SECURITY DEFINER` RPCs. Direct RPC is used only if the Edge Function is unreachable (404 / network failure).
+- **Admin access** uses a separate code-split PKCE client (`src/admin/lib/supabase.ts`), server `getUser()` + `is_admin()` revalidation (focus, bfcache, 3-minute timer, 401/403), a 20-minute idle lock, global sign-out, and TOTP MFA (AAL2) challenge on sign-in.
+- **Headers & output**: Content-Security-Policy, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP, `no-store`/`noindex` on `/admin*`, and immutable hashed `/assets/*`. Arena preview recording/telemetry scripts are kept in local dev but stripped from production builds.
 
 ## Content and deployment
 
-Events, projects and the public member roster come from Supabase. Admin edits to projects appear on the public site after a reload or window focus. The contact form writes to the admin inbox; users may also email the club directly. Built-in event registrations go to the dashboard; Google Form responses remain in Google Forms.
+Events, projects and the public member roster come from Supabase. Admin edits appear on the public site after a reload or window focus. The contact form writes to the admin inbox; users may also email the club directly. Built-in event registrations go to the dashboard with atomic capacity enforcement; Google Form responses remain in Google Forms.
 
-Deploy the Vite build to Vercel with the public Supabase environment variables configured for the deployment. `vercel.json` rewrites application routes such as `/admin/events` to the SPA. Apply and verify database migrations **before** deploying a frontend that depends on them. Use a separate staging project and back up production first.
+Deploy the Vite build to Vercel with the public Supabase environment variables configured for the deployment (do **not** set `ARENA_PREVIEW_BUILD` on Vercel). `vercel.json` rewrites SPA routes such as `/admin/events` to `index.html` while real files and missing asset paths bypass the rewrite. Apply and verify database migrations and deploy `public-submit` **before** deploying a frontend that depends on them. Use a separate staging project and back up production first.

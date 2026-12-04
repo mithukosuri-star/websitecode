@@ -28,6 +28,7 @@ import {
   Toggle,
 } from '../components/ui';
 import { ImageUpload } from '../components/ImageUpload';
+import { safeExternalUrl, safeImageUrl } from '../../lib/safeUrl';
 
 type Draft = {
   title: string;
@@ -125,21 +126,38 @@ export function ProjectsPage() {
       setFormError('A year is required.');
       return;
     }
+    if (draft.image_url && !safeImageUrl(draft.image_url)) {
+      setFormError('Cover image URL must be an https:// URL or a same-origin /path.');
+      return;
+    }
+    const cleanedLinks: LinkItem[] = [];
+    for (const link of draft.links.filter((l) => l.label.trim() || l.href.trim())) {
+      const href = safeExternalUrl(link.href);
+      if (!href || !link.label.trim()) {
+        setFormError(`Project links need a label and a valid https:// URL (check "${link.label || link.href}").`);
+        return;
+      }
+      cleanedLinks.push({ label: link.label.trim().slice(0, 80), href });
+    }
+    const contributors = Math.min(10000, Math.max(0, Math.trunc(Number(draft.contributors) || 0)));
 
     setSaving(true);
     const payload = {
-      title: draft.title.trim(),
+      title: draft.title.trim().slice(0, 160),
       status: draft.status,
-      year: draft.year.trim(),
+      year: draft.year.trim().slice(0, 9),
       domain: draft.domain,
-      summary: draft.summary.trim(),
-      contributors: Number(draft.contributors) || 0,
-      clone_cmd: draft.clone_cmd.trim(),
+      summary: draft.summary.trim().slice(0, 2000),
+      contributors,
+      clone_cmd: draft.clone_cmd.trim().slice(0, 300),
       featured: draft.featured,
       image_path: draft.image_path,
-      image_url: draft.image_url,
-      stack: draft.stack.filter((s) => s.name.trim()),
-      links: draft.links.filter((l) => l.label.trim() && l.href.trim()),
+      image_url: draft.image_url ? safeImageUrl(draft.image_url) : null,
+      stack: draft.stack
+        .filter((s) => s.name.trim())
+        .slice(0, 30)
+        .map((s) => ({ name: s.name.trim().slice(0, 60), share: Math.min(100, Math.max(0, Number(s.share) || 0)) })),
+      links: cleanedLinks.slice(0, 12),
     };
 
     const { error: err } = editing
@@ -267,7 +285,8 @@ export function ProjectsPage() {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {filtered.map((project) => {
-                  const thumb = project.image_url || mediaUrl(project.image_path);
+                  const thumb = safeImageUrl(project.image_url) || mediaUrl(project.image_path);
+                  const firstLink = safeExternalUrl(project.links?.[0]?.href);
                   return (
                     <tr key={project.id} className="group transition-colors hover:bg-white/[0.025]">
                       <td className="px-4 py-3">
@@ -304,9 +323,9 @@ export function ProjectsPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1 opacity-60 transition-opacity group-hover:opacity-100">
-                          {project.links?.[0]?.href && (
+                          {firstLink && (
                             <a
-                              href={project.links[0].href}
+                              href={firstLink}
                               target="_blank"
                               rel="noreferrer noopener"
                               aria-label="Open project link"
@@ -425,6 +444,7 @@ export function ProjectsPage() {
             </Field>
             <Field label="Clone command" hint="Shown in the terminal-style project card.">
               <Input
+                maxLength={300}
                 value={draft.clone_cmd}
                 onChange={(e) => setDraft({ ...draft, clone_cmd: e.target.value })}
                 placeholder="git clone https://github.com/…"
@@ -436,6 +456,7 @@ export function ProjectsPage() {
           <Field label="Summary">
             <Textarea
               rows={3}
+              maxLength={2000}
               value={draft.summary}
               onChange={(e) => setDraft({ ...draft, summary: e.target.value })}
               placeholder="One or two sentences describing what the project does."

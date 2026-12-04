@@ -27,6 +27,7 @@ import {
 } from '../lib/useCollection';
 import { EVENT_KINDS, type ClubEvent, type EventKind } from '../lib/types';
 import { parseGoogleFormInput } from '../../lib/googleForms';
+import { safeImageUrl } from '../../lib/safeUrl';
 import {
   Badge,
   Button,
@@ -147,20 +148,43 @@ export function EventsPage() {
       setFormError(formInfo.error ?? 'Please enter a valid Google Form link.');
       return;
     }
+    if (draft.starts_at && !fromLocalInput(draft.starts_at)) {
+      setFormError('Start date/time is invalid.');
+      return;
+    }
+    if (draft.ends_at && !fromLocalInput(draft.ends_at)) {
+      setFormError('End date/time is invalid.');
+      return;
+    }
+    const startMs = draft.starts_at ? new Date(draft.starts_at).getTime() : null;
+    const endMs = draft.ends_at ? new Date(draft.ends_at).getTime() : null;
+    if (startMs !== null && endMs !== null && endMs < startMs) {
+      setFormError('End date/time cannot be earlier than the start date/time.');
+      return;
+    }
+    const capacity = draft.capacity.trim() === '' ? null : Number(draft.capacity);
+    if (capacity !== null && (!Number.isInteger(capacity) || capacity < 0 || capacity > 100000)) {
+      setFormError('Capacity must be a whole number between 0 and 100000 (or empty for unlimited).');
+      return;
+    }
+    if (draft.poster_url && !draft.poster_path && !safeImageUrl(draft.poster_url)) {
+      setFormError('Poster URL must be an https:// URL or a same-origin /path.');
+      return;
+    }
     setSaving(true);
     const payload = {
-      title: draft.title.trim(),
+      title: draft.title.trim().slice(0, 200),
       kind: draft.kind,
-      mode: draft.mode.trim() || 'Offline',
-      description: draft.description.trim(),
+      mode: (draft.mode.trim() || 'Offline').slice(0, 40),
+      description: draft.description.trim().slice(0, 5000),
       starts_at: fromLocalInput(draft.starts_at),
       ends_at: fromLocalInput(draft.ends_at),
-      location: draft.location.trim(),
-      capacity: draft.capacity.trim() === '' ? null : Number(draft.capacity),
+      location: draft.location.trim().slice(0, 300),
+      capacity,
       registration_open: draft.registration_open,
       google_form_url: formInfo.normalizedUrl,
       poster_path: draft.poster_path,
-      poster_url: draft.poster_url,
+      poster_url: draft.poster_path ? null : draft.poster_url ? safeImageUrl(draft.poster_url) : null,
     };
 
     const { error: err } = editing
@@ -284,7 +308,7 @@ export function EventsPage() {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((event) => {
-            const poster = event.poster_url || mediaUrl(event.poster_path);
+            const poster = safeImageUrl(event.poster_url) || mediaUrl(event.poster_path);
             const parsedCardForm = parseGoogleFormInput(event.google_form_url);
             const hasGoogleForm = !parsedCardForm.empty && parsedCardForm.valid;
             return (
@@ -580,6 +604,8 @@ export function EventsPage() {
                     <iframe
                       src={formInfo.embedUrl}
                       title="Google Form preview"
+                      sandbox="allow-forms allow-scripts allow-same-origin allow-popups"
+                      referrerPolicy="strict-origin-when-cross-origin"
                       className="h-[380px] w-full border-0"
                     />
                   </div>

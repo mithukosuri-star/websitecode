@@ -7,20 +7,38 @@ import { GitHubSky } from '@/components/ui/git-hub-sky';
 import { Button, Field, Input } from '../components/ui';
 
 export function LoginPage() {
-  const { signIn, state } = useAuth();
+  const { signIn, verifyMfa, cancelMfa, state } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const isMfaStep = state === 'mfa-required';
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setLoading(true);
-    const result = await signIn(email, password);
-    if (result.error) setError(result.error);
-    setLoading(false);
+    try {
+      if (isMfaStep) {
+        const result = await verifyMfa(mfaCode);
+        if (result.error) setError(result.error);
+        else setMfaCode('');
+      } else {
+        const result = await signIn(email, password);
+        if (result.error) setError(result.error);
+        else setPassword('');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function onBack() {
+    setError(null);
+    setMfaCode('');
+    await cancelMfa();
   }
 
   const misconfigured = !isSupabaseConfigured || state === 'unconfigured';
@@ -61,40 +79,63 @@ export function LoginPage() {
           className="rounded-2xl border border-white/10 bg-white/[0.025] p-6 shadow-[0_30px_90px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl"
         >
           <div className="flex flex-col gap-4">
-            <Field label="Email" required>
-              <Input
-                type="email"
-                autoComplete="username"
-                required
-                placeholder="you@coderclubbbit.dev"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={loading || misconfigured}
-              />
-            </Field>
-
-            <Field label="Password" required>
-              <div className="relative">
+            {isMfaStep ? (
+              <Field label="Authenticator code" required>
                 <Input
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
                   required
-                  placeholder="••••••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={loading || misconfigured}
-                  className="pr-10"
+                  maxLength={6}
+                  pattern="\d{6}"
+                  placeholder="000000"
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  disabled={loading}
+                  className="text-center font-mono-tech text-lg tracking-[0.5em]"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-white/35 transition-colors hover:text-white"
-                >
-                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-            </Field>
+              </Field>
+            ) : (
+              <>
+                <Field label="Email" required>
+                  <Input
+                    type="email"
+                    autoComplete="username"
+                    required
+                    maxLength={160}
+                    placeholder="you@coderclubbbit.dev"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    disabled={loading || misconfigured}
+                  />
+                </Field>
+
+                <Field label="Password" required>
+                  <div className="relative">
+                    <Input
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      required
+                      maxLength={256}
+                      placeholder="••••••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      disabled={loading || misconfigured}
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-white/35 transition-colors hover:text-white"
+                    >
+                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  </div>
+                </Field>
+              </>
+            )}
 
             {misconfigured && (
               <p className="rounded-lg border border-amber-400/30 bg-amber-400/8 px-3 py-2 text-[11.5px] text-amber-200">
@@ -114,9 +155,19 @@ export function LoginPage() {
             )}
 
             <Button type="submit" variant="primary" loading={loading} className="mt-1 w-full">
-              Sign in
+              {isMfaStep ? 'Verify code' : 'Sign in'}
               <ArrowRight className="size-3.5" />
             </Button>
+            {isMfaStep && (
+              <button
+                type="button"
+                onClick={() => void onBack()}
+                disabled={loading}
+                className="text-[11.5px] text-white/45 transition-colors hover:text-white"
+              >
+                Back to sign in
+              </button>
+            )}
           </div>
 
           <div className="mt-5 flex items-center justify-center gap-1.5 border-t border-white/8 pt-4 text-[10.5px] text-white/25">
