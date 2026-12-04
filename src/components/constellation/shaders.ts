@@ -309,3 +309,94 @@ export function createNodeAuraMaterial({
     blending: THREE.AdditiveBlending,
   });
 }
+
+/* ============================================================================
+ * 5. 3D Portrait Planet Shader (Member Picture Stored Inside the 3D Sphere)
+ * ========================================================================== */
+
+const PLANET_VERT = /* glsl */ `
+  varying vec3 vViewNormal;
+  varying vec3 vViewDir;
+
+  void main() {
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    vViewNormal = normalize(normalMatrix * normal);
+    vViewDir = normalize(-mvPosition.xyz);
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`;
+
+const PLANET_FRAG = /* glsl */ `
+  uniform sampler2D uMap;
+  uniform vec3 uRimColor;
+  uniform vec3 uAccentColor;
+  uniform float uHighlight;
+  uniform float uDim;
+  uniform float uOpacity;
+
+  varying vec3 vViewNormal;
+  varying vec3 vViewDir;
+
+  void main() {
+    vec3 N = normalize(vViewNormal);
+    vec3 V = normalize(vViewDir);
+    float nz = clamp(N.z, 0.0, 1.0);
+
+    // 3D spherical convex-lens refraction: embeds portrait inside the 3D planet
+    float lens = mix(0.495, 0.39, pow(nz, 0.75));
+    vec2 portraitUv = clamp(vec2(0.5) + N.xy * lens, vec2(0.01), vec2(0.99));
+
+    vec3 texColor = texture2D(uMap, portraitUv).rgb;
+
+    // 3D spherical volume shading (bright center & upper-left sun, deep limb)
+    vec3 keyLight = normalize(vec3(-0.38, 0.52, 0.76));
+    float diffuse = 0.72 + 0.34 * max(dot(N, keyLight), 0.0);
+    vec3 shaded = texColor * diffuse;
+
+    // Subtle desaturation & darkening when dimmed in background
+    float luma = dot(shaded, vec3(0.299, 0.587, 0.114));
+    shaded = mix(shaded, vec3(luma) * 0.55, uDim * 0.65);
+
+    // 3D Atmospheric Fresnel limb glow around the planet horizon
+    float fresnel = pow(1.0 - nz, 2.35);
+    vec3 rimTone = mix(uRimColor, mix(uAccentColor, vec3(1.0), 0.55), uHighlight);
+    float rimStrength = mix(0.78, 1.35, uHighlight) * (1.0 - uDim * 0.6);
+    vec3 atmosphere = rimTone * fresnel * rimStrength;
+
+    // Crisp outer planetary shell ring right on the 3D silhouette edge
+    float shellEdge = smoothstep(0.26, 0.04, nz) * mix(0.35, 0.85, uHighlight);
+    atmosphere += rimTone * shellEdge * 0.45;
+
+    // Glossy 3D crystal-orb specular highlight
+    vec3 refl = reflect(-keyLight, N);
+    float spec = pow(max(dot(refl, V), 0.0), 34.0) * 0.36 * (1.0 - uDim * 0.7);
+
+    vec3 finalCol = shaded + atmosphere + vec3(spec);
+    gl_FragColor = vec4(finalCol, uOpacity);
+  }
+`;
+
+export function createPlanetPortraitMaterial({
+  map,
+  rimColor,
+  accentColor,
+}: {
+  map: THREE.Texture;
+  rimColor: string;
+  accentColor: string;
+}): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: map },
+      uRimColor: { value: new THREE.Color(rimColor) },
+      uAccentColor: { value: new THREE.Color(accentColor) },
+      uHighlight: { value: 0 },
+      uDim: { value: 0 },
+      uOpacity: { value: 1 },
+    },
+    vertexShader: PLANET_VERT,
+    fragmentShader: PLANET_FRAG,
+    transparent: true,
+    depthWrite: true,
+  });
+}
