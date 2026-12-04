@@ -235,7 +235,7 @@ export interface PublicMembersState {
 
 export function usePublicMembers(): PublicMembersState {
   const [rows, setRows] = useState<PublicMemberRow[]>([]);
-  const [error, setError] = useState<string | null>(isSupabaseConfigured ? null : 'Team roster is not configured.');
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
 
   const load = useCallback(async () => {
@@ -275,7 +275,10 @@ export function usePublicMembers(): PublicMembersState {
     };
   }, [load]);
 
-  const allMembers = useMemo(() => mapLiveMembers(rows), [rows]);
+  const allMembers = useMemo(
+    () => (isSupabaseConfigured ? mapLiveMembers(rows) : FALLBACK_NODES),
+    [rows]
+  );
 
   const constellationNodes = useMemo(
     () => allMembers.filter((m) => m.showInConstellation),

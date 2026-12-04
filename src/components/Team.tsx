@@ -1,118 +1,54 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useScroll, useSpring, useTransform } from 'framer-motion';
 import {
-  ArrowUpRight,
-  Building2,
-  Github,
-  Globe,
-  GraduationCap,
-  Linkedin,
-  Mail,
-  Phone,
-  Sparkles,
-} from 'lucide-react';
-import { AMBIENT_CONSTELLATION_DOTS } from '../data/clubData';
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
+import { Compass } from 'lucide-react';
 import type { MemberGroup } from '../admin/lib/types';
 import { usePublicMembers, type PublicConstellationNode } from '../lib/publicMembers';
-import { getInitials, usePrefersReducedMotion } from '../lib/utils';
-import { safeMailto } from '../lib/safeUrl';
-import { openJoinClubModal } from '../lib/joinModal';
+import {
+  getInitials,
+  useIsMobile,
+  usePrefersReducedMotion,
+  useViewportActive,
+  useWebGLAvailable,
+} from '../lib/utils';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
-import { FluidTabs } from './ui/WatermelonPrimitives';
+import type { FluidTabItem } from './ui/WatermelonPrimitives';
+import { computeConstellation3DLayout } from './constellation/constellationMath';
+import type { CameraFocusRequest } from './constellation/CameraRig3D';
+import {
+  ConstellationErrorBoundary,
+  ConstellationFallback,
+} from './constellation/ConstellationFallback';
+import {
+  ConstellationTopBar,
+  ConstellationViewportControls,
+} from './constellation/ConstellationHUD';
+import { MemberProfilePanel } from './constellation/MemberProfilePanel';
+import { MemberSocialLinks } from './constellation/MemberSocialLinks';
 
-const GROUP_COLOR: Record<MemberGroup, string> = {
-  Leadership: '#9b6dff',
-  'Domain leads': '#c4a8ff',
-  'Faculty & mentors': '#3ecf8e',
-  Divisions: '#6d8dff',
-  'Core team': '#f59e0b',
-  Member: '#38bdf8',
-};
-
-function mapSvgX(x: number): number {
-  return 8 + x * 1.34; // Maps 0..100 into viewBox width 0..150 with comfortable side padding
-}
-
-function MemberSocialLinks({
-  member,
-  compact = false,
-}: {
-  member: PublicConstellationNode;
-  compact?: boolean;
-}) {
-  const hasAny =
-    Boolean(member.email) ||
-    Boolean(member.phone) ||
-    Boolean(member.githubUrl) ||
-    Boolean(member.linkedinUrl) ||
-    Boolean(member.instagramUrl);
-
-  if (!hasAny) return null;
-  const mailto = safeMailto(member.email);
-
-  const btnClass = compact
-    ? 'inline-flex items-center gap-1 rounded-md border border-white/12 bg-white/[0.04] px-2 py-1 font-mono-tech text-[9.5px] text-white/75 transition-colors hover:border-violet/50 hover:text-white'
-    : 'inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.03] px-2.5 py-1.5 font-mono-tech text-[10px] text-white/80 transition-colors hover:border-violet/55 hover:bg-violet/10 hover:text-white';
-
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {mailto && (
-        <a href={mailto} className={btnClass} title={member.email ?? undefined}>
-          <Mail className="h-3 w-3 text-violet-soft" />
-          <span className="max-w-[155px] truncate">{compact ? 'Email' : member.email}</span>
-        </a>
-      )}
-      {member.phone && (
-        <span className={btnClass}>
-          <Phone className="h-3 w-3 text-terminal" />
-          <span>{member.phone}</span>
-        </span>
-      )}
-      {member.githubUrl && (
-        <a
-          href={member.githubUrl}
-          target="_blank"
-          rel="noreferrer noopener"
-          className={btnClass}
-          aria-label={`${member.name} GitHub`}
-        >
-          <Github className="h-3 w-3" />
-          <span>GitHub</span>
-        </a>
-      )}
-      {member.linkedinUrl && (
-        <a
-          href={member.linkedinUrl}
-          target="_blank"
-          rel="noreferrer noopener"
-          className={btnClass}
-          aria-label={`${member.name} LinkedIn`}
-        >
-          <Linkedin className="h-3 w-3 text-[#7cc0ff]" />
-          <span>LinkedIn</span>
-        </a>
-      )}
-      {member.instagramUrl && (
-        <a
-          href={member.instagramUrl}
-          target="_blank"
-          rel="noreferrer noopener"
-          className={btnClass}
-          aria-label={`${member.name} profile link`}
-        >
-          <Globe className="h-3 w-3 text-violet-soft" />
-          <span>Profile</span>
-        </a>
-      )}
-    </div>
-  );
-}
+const ConstellationScene3D = lazy(
+  () => import('./constellation/ConstellationScene3D')
+);
 
 /**
  * Watermelon UI `team-1` / `team-2` photo treatment + hover reveal,
  * adapted to the club's duotone-violet photography style.
  */
-function TeamPhoto({ member, large = false }: { member: PublicConstellationNode; large?: boolean }) {
+function TeamPhoto({
+  member,
+  large = false,
+}: {
+  member: PublicConstellationNode;
+  large?: boolean;
+}) {
   const [errored, setErrored] = useState(false);
   const hasPhoto = Boolean(member.photoUrl) && !errored;
 
@@ -147,17 +83,38 @@ function TeamPhoto({ member, large = false }: { member: PublicConstellationNode;
   );
 }
 
-type HoverAnchor = {
-  id: string;
-  xPct: number;
-  yPct: number;
-};
+function ConstellationLoadingSkeleton() {
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[radial-gradient(65%_65%_at_50%_50%,rgba(155,109,255,0.16),rgba(7,6,11,0.96)_78%)]">
+      <div className="relative flex size-12 items-center justify-center">
+        <span className="absolute inset-0 animate-ping rounded-full border border-violet/40" />
+        <span className="size-3 rounded-full bg-violet shadow-[0_0_18px_rgba(155,109,255,0.9)]" />
+      </div>
+      <span className="font-mono-tech text-[10px] tracking-[0.26em] text-violet-soft/80 uppercase">
+        Initializing 3D Constellation…
+      </span>
+    </div>
+  );
+}
 
 export function Team() {
   const reduced = usePrefersReducedMotion();
+  const isMobile = useIsMobile(768);
+  const webglAvailable = useWebGLAvailable();
+
   const sectionRef = useRef<HTMLDivElement | null>(null);
-  const canvasWrapRef = useRef<HTMLDivElement | null>(null);
-  const hoverCloseTimerRef = useRef<number | null>(null);
+  const constellationAnchorRef = useRef<HTMLDivElement | null>(null);
+  const { containerRef: viewportTrackRef, active: isViewportActive } =
+    useViewportActive('320px');
+
+  const [shouldMount3D, setShouldMount3D] = useState(false);
+
+  useEffect(() => {
+    if (isViewportActive && !shouldMount3D) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setShouldMount3D(true);
+    }
+  }, [isViewportActive, shouldMount3D]);
 
   const {
     constellationNodes,
@@ -171,17 +128,35 @@ export function Team() {
   } = usePublicMembers();
 
   const [selectedId, setSelectedId] = useState('akash');
-  const [hoverAnchor, setHoverAnchor] = useState<HoverAnchor | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [hasSelectionFocus, setHasSelectionFocus] = useState(false);
   const [filter, setFilter] = useState<string>('All');
+  const [autoOrbit, setAutoOrbit] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [failedPhotos, setFailedPhotos] = useState<Set<string>>(() => new Set());
+  const [focusRequest, setFocusRequest] = useState<CameraFocusRequest>({
+    mode: 'overview',
+    nonce: 0,
+  });
 
-  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start 0.85', 'end 0.3'] });
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start 0.88', 'end 0.3'],
+  });
   const smooth = useSpring(scrollYProgress, { stiffness: 140, damping: 28 });
-  const scale = useTransform(smooth, [0, 0.45], [0.94, 1]);
-  const opacity = useTransform(smooth, [0, 0.35], [0.45, 1]);
+  const scale = useTransform(smooth, [0, 0.4], [0.95, 1]);
+  const opacity = useTransform(smooth, [0, 0.32], [0.5, 1]);
 
-  const filterGroups = useMemo(() => {
-    const base: string[] = ['All'];
+  // Precompute 3D spatial layout, curved edges, and orbital rings from real member data
+  const { spatialNodes, edges, orbitalRings } = useMemo(
+    () => computeConstellation3DLayout(constellationNodes),
+    [constellationNodes]
+  );
+
+  const filterTabs: FluidTabItem[] = useMemo(() => {
+    const tabs: FluidTabItem[] = [
+      { id: 'All', label: 'All', count: constellationNodes.length },
+    ];
     const order: MemberGroup[] = [
       'Leadership',
       'Domain leads',
@@ -191,80 +166,30 @@ export function Team() {
       'Divisions',
     ];
     for (const g of order) {
-      if (constellationNodes.some((n) => n.group === g)) {
-        base.push(g);
+      const count = constellationNodes.filter((n) => n.group === g).length;
+      if (count > 0) {
+        tabs.push({ id: g, label: g, count });
       }
     }
-    return base;
+    return tabs;
   }, [constellationNodes]);
 
-  const activeFilter = filterGroups.includes(filter) ? filter : 'All';
+  const activeFilter = filterTabs.some((t) => t.id === filter) ? filter : 'All';
 
   const selected = useMemo(
-    () => constellationNodes.find((n) => n.id === selectedId) ?? constellationNodes[0] ?? null,
+    () =>
+      constellationNodes.find((n) => n.id === selectedId) ??
+      constellationNodes[0] ??
+      null,
     [constellationNodes, selectedId]
   );
 
-  const hoveredNode = useMemo(
-    () => (hoverAnchor ? constellationNodes.find((n) => n.id === hoverAnchor.id) ?? null : null),
-    [constellationNodes, hoverAnchor]
-  );
-
-  const edges = useMemo(() => {
-    const seen = new Set<string>();
-    const list: Array<{ from: PublicConstellationNode; to: PublicConstellationNode; key: string }> = [];
-    for (const node of constellationNodes) {
-      for (const targetId of node.connectTo) {
-        const target = constellationNodes.find((n) => n.id === targetId);
-        if (!target) continue;
-        const key = [node.id, target.id].sort().join('--');
-        if (seen.has(key)) continue;
-        seen.add(key);
-        list.push({ from: node, to: target, key });
-      }
-    }
-    return list;
-  }, [constellationNodes]);
-
-  const cancelHoverClose = useCallback(() => {
-    if (hoverCloseTimerRef.current !== null) {
-      window.clearTimeout(hoverCloseTimerRef.current);
-      hoverCloseTimerRef.current = null;
-    }
-  }, []);
-
-  const scheduleHoverClose = useCallback(() => {
-    cancelHoverClose();
-    hoverCloseTimerRef.current = window.setTimeout(() => {
-      setHoverAnchor(null);
-    }, 180);
-  }, [cancelHoverClose]);
-
-  const activateNodeFromElement = useCallback(
-    (node: PublicConstellationNode, el: Element | null, showPopover: boolean) => {
-      cancelHoverClose();
-      setSelectedId(node.id);
-      if (!showPopover || !el || !canvasWrapRef.current) return;
-      const wrapRect = canvasWrapRef.current.getBoundingClientRect();
-      const nodeRect = el.getBoundingClientRect();
-      if (!wrapRect.width || !wrapRect.height) return;
-      const cx = ((nodeRect.left + nodeRect.width / 2 - wrapRect.left) / wrapRect.width) * 100;
-      const cy = ((nodeRect.top + nodeRect.height / 2 - wrapRect.top) / wrapRect.height) * 100;
-      setHoverAnchor({
-        id: node.id,
-        xPct: Math.min(94, Math.max(6, cx)),
-        yPct: Math.min(92, Math.max(8, cy)),
-      });
-    },
-    [cancelHoverClose]
-  );
-
-  const selectByName = useCallback(
-    (name: string) => {
-      const match = constellationNodes.find((n) => n.name.toLowerCase() === name.toLowerCase());
-      if (match) setSelectedId(match.id);
-    },
-    [constellationNodes]
+  const spatialSelected = useMemo(
+    () =>
+      selected
+        ? spatialNodes.find((s) => s.node.id === selected.id)
+        : undefined,
+    [spatialNodes, selected]
   );
 
   const markPhotoFailed = useCallback((url: string) => {
@@ -276,22 +201,198 @@ export function Team() {
     });
   }, []);
 
+  const handleSelectAndFocusNode = useCallback(
+    (id: string) => {
+      const target = constellationNodes.find((n) => n.id === id);
+      if (!target) return;
+      if (activeFilter !== 'All' && target.group !== activeFilter) {
+        setFilter('All');
+      }
+      setSelectedId(id);
+      setHasSelectionFocus(true);
+      setFocusRequest((prev) => ({
+        mode: 'node',
+        nodeId: id,
+        nonce: prev.nonce + 1,
+      }));
+    },
+    [constellationNodes, activeFilter]
+  );
+
+  const handleFilterChange = useCallback(
+    (nextGroup: string) => {
+      setFilter(nextGroup);
+      if (nextGroup !== 'All') {
+        const firstInGroup = constellationNodes.find((n) => n.group === nextGroup);
+        if (firstInGroup && selected?.group !== nextGroup) {
+          setSelectedId(firstInGroup.id);
+        }
+        setHasSelectionFocus(false);
+      } else {
+        setHasSelectionFocus(false);
+      }
+      setFocusRequest((prev) => ({
+        mode: 'group',
+        group: nextGroup,
+        nonce: prev.nonce + 1,
+      }));
+    },
+    [constellationNodes, selected]
+  );
+
+  const handleResetCamera = useCallback(() => {
+    setHasSelectionFocus(false);
+    setHoveredId(null);
+    setFocusRequest((prev) => ({
+      mode: 'overview',
+      nonce: prev.nonce + 1,
+    }));
+  }, []);
+
+  const selectByName = useCallback(
+    (name: string, flyAndScroll = false) => {
+      const match = constellationNodes.find(
+        (n) => n.name.toLowerCase() === name.toLowerCase()
+      );
+      if (!match) return;
+      if (flyAndScroll) {
+        handleSelectAndFocusNode(match.id);
+        constellationAnchorRef.current?.scrollIntoView({
+          behavior: reduced ? 'auto' : 'smooth',
+          block: 'center',
+        });
+      } else {
+        setSelectedId(match.id);
+      }
+    },
+    [constellationNodes, handleSelectAndFocusNode, reduced]
+  );
+
+  // Support Cmd+K CommandPalette `coders:select-member` event
+  useEffect(() => {
+    const onSelectMemberEvent = (e: Event) => {
+      const id = (e as CustomEvent<string | undefined>).detail;
+      if (id) {
+        setShouldMount3D(true);
+        handleSelectAndFocusNode(id);
+      }
+    };
+    window.addEventListener('coders:select-member', onSelectMemberEvent);
+    return () =>
+      window.removeEventListener('coders:select-member', onSelectMemberEvent);
+  }, [handleSelectAndFocusNode]);
+
+  // Escape key & scroll lock for Fullscreen Exploration Mode
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isFullscreen]);
+
+  const fallbackElement = (
+    <ConstellationFallback
+      nodes={constellationNodes}
+      selectedId={selected?.id ?? null}
+      hoveredId={hoveredId}
+      activeFilter={activeFilter}
+      hasSelectionFocus={hasSelectionFocus}
+      failedPhotos={failedPhotos}
+      onSelectNode={handleSelectAndFocusNode}
+      onHoverNode={setHoveredId}
+    />
+  );
+
+  const renderViewportContent = (activeScene: boolean) => {
+    if (webglAvailable === false) {
+      return fallbackElement;
+    }
+    if (!shouldMount3D && !isFullscreen) {
+      return <ConstellationLoadingSkeleton />;
+    }
+    return (
+      <ConstellationErrorBoundary fallback={fallbackElement}>
+        <Suspense fallback={<ConstellationLoadingSkeleton />}>
+          <ConstellationScene3D
+            spatialNodes={spatialNodes}
+            edges={edges}
+            orbitalRings={orbitalRings}
+            selectedId={selected?.id ?? null}
+            hoveredId={hoveredId}
+            activeFilter={activeFilter}
+            hasSelectionFocus={hasSelectionFocus}
+            focusRequest={focusRequest}
+            autoOrbit={autoOrbit}
+            isMobile={isMobile}
+            reduced={reduced}
+            isViewportActive={activeScene}
+            failedPhotos={failedPhotos}
+            onPhotoError={markPhotoFailed}
+            onSelectNode={handleSelectAndFocusNode}
+            onHoverNode={setHoveredId}
+            onClearFocus={() => setHasSelectionFocus(false)}
+          />
+        </Suspense>
+      </ConstellationErrorBoundary>
+    );
+  };
+
   return (
-    <section id="team" className="relative border-b border-white/6 py-24 sm:py-32 lg:py-40">
-      {/* Hidden image preloaders so broken external URLs fall back cleanly to initials inside SVG */}
+    <section
+      id="team"
+      className="relative border-b border-white/6 py-24 sm:py-32 lg:py-40"
+    >
+      {/* Hidden image preloaders so broken external URLs fall back cleanly to monograms */}
       <div className="hidden" aria-hidden="true">
         {constellationNodes.map((n) =>
           n.photoUrl ? (
-            <img key={n.id} src={n.photoUrl} alt="" onError={() => markPhotoFailed(n.photoUrl!)} />
+            <img
+              key={n.id}
+              src={n.photoUrl}
+              alt=""
+              onError={() => markPhotoFailed(n.photoUrl!)}
+            />
           ) : null
         )}
       </div>
 
+      {/* Atmospheric midnight-purple section glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          background:
+            'radial-gradient(75% 50% at 35% 22%, rgba(155,109,255,0.11) 0%, rgba(56,189,248,0.04) 42%, transparent 72%)',
+        }}
+      />
+
       <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
-        <Eyebrow index="05">Team & member constellation</Eyebrow>
-        {rosterLoading && <p role="status" className="mt-4 text-mist">Loading team roster…</p>}
-        {rosterError && <p role="alert" className="mt-4 text-mist">Unable to load the team roster. Please try again later.</p>}
-        {!rosterLoading && !rosterError && constellationNodes.length === 0 && <p className="mt-4 text-mist">No team members are currently published.</p>}
+        <Eyebrow index="05">Team & 3D member constellation</Eyebrow>
+        {rosterLoading && (
+          <p role="status" className="mt-4 text-mist">
+            Loading team roster…
+          </p>
+        )}
+        {rosterError && (
+          <p role="alert" className="mt-4 text-mist">
+            Unable to load the team roster. Please try again later.
+          </p>
+        )}
+        {!rosterLoading && !rosterError && constellationNodes.length === 0 && (
+          <p className="mt-4 text-mist">
+            No team members are currently published.
+          </p>
+        )}
 
         <div className="mt-10 flex flex-col justify-between gap-8 lg:mt-16 lg:flex-row lg:items-end">
           <h2 className="font-display text-[clamp(2.4rem,5.6vw,5.4rem)] leading-[0.92] font-semibold tracking-[-0.04em] text-white">
@@ -302,451 +403,132 @@ export function Team() {
           </h2>
           <Reveal delay={0.15}>
             <p className="max-w-md text-[15px] leading-relaxed text-mist">
-              A student-led community — founded in 2022 by Vicky Prasad Mahato. Hover across any constellation node to inspect member photos and personal details.
+              A student-led digital universe — founded in 2022 by Vicky Prasad
+              Mahato. Orbit, zoom, search, or click any 3D constellation node to
+              trace live relationships across the club.
             </p>
           </Reveal>
         </div>
 
-        <motion.div
-          ref={sectionRef}
-          style={reduced ? undefined : { scale, opacity, willChange: 'transform, opacity' }}
-          className="mt-14 overflow-hidden rounded-3xl border border-white/10 bg-ink-2/90 backdrop-blur-md"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/8 bg-white/[0.02] px-5 py-4 sm:px-7">
-            <div className="flex items-center gap-2.5">
-              <Sparkles className="h-3.5 w-3.5 text-violet" />
-              <span className="font-mono-tech text-[10.5px] tracking-[0.24em] text-white/80 uppercase">
-                Interactive Member Constellation · Hover nodes for personal details
-              </span>
-            </div>
-            <FluidTabs
-              ariaLabel="Filter constellation nodes"
-              tabs={filterGroups.map((g) => ({ id: g, label: g }))}
-              activeId={activeFilter}
-              onChange={(id) => setFilter(id)}
+        {/* Inline 3D Constellation Universe Container */}
+        <div ref={constellationAnchorRef} id="team-constellation">
+          <motion.div
+            ref={(el) => {
+              sectionRef.current = el;
+              viewportTrackRef.current = el;
+            }}
+            style={
+              reduced
+                ? undefined
+                : { scale, opacity, willChange: 'transform, opacity' }
+            }
+            className="mt-14 overflow-hidden rounded-3xl border border-white/12 bg-[#07050f]/95 shadow-[0_32px_90px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl"
+          >
+            <ConstellationTopBar
+              filterTabs={filterTabs}
+              activeFilter={activeFilter}
+              onFilterChange={handleFilterChange}
+              nodes={constellationNodes}
+              failedPhotos={failedPhotos}
+              onSearchSelectNode={handleSelectAndFocusNode}
+              isFullscreen={isFullscreen}
+              onToggleFullscreen={() => {
+                setShouldMount3D(true);
+                setIsFullscreen(true);
+              }}
             />
-          </div>
 
-          <div className="grid lg:grid-cols-12">
-            {/* Interactive SVG Constellation Canvas + Floating Hover Card */}
-            <div
-              ref={canvasWrapRef}
-              onMouseLeave={scheduleHoverClose}
-              className="relative h-[380px] w-full border-b border-white/8 bg-[radial-gradient(65%_65%_at_50%_50%,rgba(155,109,255,0.14),rgba(7,6,11,0.92)_78%)] sm:h-[470px] lg:col-span-8 lg:h-[520px] lg:border-r lg:border-b-0"
-            >
-              <svg
-                viewBox="0 0 150 100"
-                preserveAspectRatio="xMidYMid meet"
-                className="h-full w-full select-none"
-                role="img"
-                aria-label="Interactive Coders Club BBIT member constellation"
-              >
-                <defs>
-                  {constellationNodes.map((node) => {
-                    const isSelected = selected?.id === node.id;
-                    const avatarR =
-                      node.group === 'Leadership'
-                        ? isSelected
-                          ? 5.0
-                          : 4.3
-                        : isSelected
-                          ? 4.4
-                          : 3.7;
-                    const sx = mapSvgX(node.x);
-                    return (
-                      <clipPath key={`clip-${node.id}`} id={`node-avatar-clip-${node.id}`}>
-                        <circle cx={sx} cy={node.y} r={avatarR} />
-                      </clipPath>
-                    );
-                  })}
-                </defs>
-
-                {/* Subtle orbital rings */}
-                <ellipse
-                  cx="75"
-                  cy="50"
-                  rx="29"
-                  ry="21"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.05)"
-                  strokeWidth="0.22"
-                  strokeDasharray="1.2 1.2"
-                />
-                <ellipse
-                  cx="75"
-                  cy="50"
-                  rx="52"
-                  ry="37"
-                  fill="none"
-                  stroke="rgba(155,109,255,0.11)"
-                  strokeWidth="0.24"
+            <div className="grid lg:grid-cols-12">
+              {/* 3D Interactive Universe Viewport */}
+              <div className="relative h-[440px] w-full overflow-hidden border-b border-white/8 bg-[radial-gradient(75%_75%_at_50%_48%,rgba(32,16,64,0.65),rgba(6,4,12,0.98)_78%)] sm:h-[520px] lg:col-span-8 lg:h-[600px] lg:border-r lg:border-b-0">
+                {/* Subtle optical vignette */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-10 shadow-[inset_0_0_70px_rgba(4,3,9,0.85)]"
                 />
 
-                {/* Ambient star dust */}
-                {AMBIENT_CONSTELLATION_DOTS.map((dot) => (
-                  <circle
-                    key={dot.id}
-                    cx={mapSvgX(dot.x)}
-                    cy={dot.y}
-                    r={dot.size * 0.34}
-                    fill="rgba(196,168,255,0.26)"
-                  />
-                ))}
+                <ConstellationViewportControls
+                  autoOrbit={autoOrbit}
+                  onToggleAutoOrbit={() => setAutoOrbit((v) => !v)}
+                  onResetCamera={handleResetCamera}
+                  hasSelectionFocus={hasSelectionFocus}
+                  edgeCount={edges.length}
+                />
 
-                {/* Constellation edges */}
-                {edges.map(({ from, to, key }) => {
-                  const isHighlighted = selected?.id === from.id || selected?.id === to.id;
-                  const isMuted =
-                    activeFilter !== 'All' &&
-                    from.group !== activeFilter &&
-                    to.group !== activeFilter;
-                  return (
-                    <line
-                      key={key}
-                      x1={mapSvgX(from.x)}
-                      y1={from.y}
-                      x2={mapSvgX(to.x)}
-                      y2={to.y}
-                      stroke={
-                        isHighlighted ? 'rgba(176, 138, 255, 0.85)' : 'rgba(255, 255, 255, 0.12)'
-                      }
-                      strokeWidth={isHighlighted ? '0.52' : '0.24'}
-                      opacity={isMuted ? 0.18 : 1}
-                    />
-                  );
-                })}
-
-                {/* Member Avatar Nodes */}
-                {constellationNodes.map((node) => {
-                  const isSelected = selected?.id === node.id;
-                  const isConnected = selected ? selected.connectTo.includes(node.id) : false;
-                  const visible = activeFilter === 'All' || node.group === activeFilter;
-                  const color = GROUP_COLOR[node.group] ?? '#9b6dff';
-                  const sx = mapSvgX(node.x);
-                  const avatarR =
-                    node.group === 'Leadership'
-                      ? isSelected
-                        ? 5.0
-                        : 4.3
-                      : isSelected
-                        ? 4.4
-                        : 3.7;
-                  const hasValidPhoto = Boolean(node.photoUrl) && !failedPhotos.has(node.photoUrl!);
-                  const shortLabel =
-                    node.group === 'Divisions'
-                      ? node.name.split(' ')[0]
-                      : node.name.replace(/^(Prof\.\s*\(Dr\.\)|Mr\.|Ms\.|Dr\.)\s*/i, '').split(' ')[0];
-
-                  return (
-                    <g
-                      key={node.id}
-                      tabIndex={0}
-                      role="button"
-                      aria-label={`${node.name} — ${node.role}`}
-                      onClick={(e) => activateNodeFromElement(node, e.currentTarget, true)}
-                      onMouseEnter={(e) => activateNodeFromElement(node, e.currentTarget, true)}
-                      onFocus={(e) => activateNodeFromElement(node, e.currentTarget, true)}
-                      onBlur={scheduleHoverClose}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          activateNodeFromElement(node, e.currentTarget, true);
-                        }
-                      }}
-                      className="cursor-pointer outline-none"
-                      opacity={visible ? 1 : 0.22}
-                    >
-                      {/* Invisible generous hit target for smooth hovering */}
-                      <circle cx={sx} cy={node.y} r={avatarR + 2.4} fill="transparent" />
-
-                      {/* Active / connected halo */}
-                      {isSelected && (
-                        <>
-                          <circle
-                            cx={sx}
-                            cy={node.y}
-                            r={avatarR + 2.1}
-                            fill={color}
-                            opacity="0.16"
-                          />
-                          <circle
-                            cx={sx}
-                            cy={node.y}
-                            r={avatarR + 1.35}
-                            fill="none"
-                            stroke={color}
-                            strokeWidth="0.4"
-                            strokeDasharray="1.1 0.8"
-                            opacity="0.95"
-                          />
-                        </>
-                      )}
-
-                      {/* Avatar backdrop + fallback monogram */}
-                      <circle cx={sx} cy={node.y} r={avatarR} fill="#120d22" />
-                      <text
-                        x={sx}
-                        y={node.y + avatarR * 0.34}
-                        textAnchor="middle"
-                        fill="#e9ddff"
-                        fontSize={avatarR * 0.82}
-                        fontWeight="600"
-                        fontFamily="Space Grotesk, sans-serif"
-                      >
-                        {getInitials(node.name)}
-                      </text>
-
-                      {/* Member photo clipped inside the constellation node */}
-                      {hasValidPhoto && (
-                        <image
-                          href={node.photoUrl!}
-                          x={sx - avatarR}
-                          y={node.y - avatarR}
-                          width={avatarR * 2}
-                          height={avatarR * 2}
-                          preserveAspectRatio="xMidYMid slice"
-                          clipPath={`url(#node-avatar-clip-${node.id})`}
-                        />
-                      )}
-
-                      {/* Node ring */}
-                      <circle
-                        cx={sx}
-                        cy={node.y}
-                        r={avatarR}
-                        fill="none"
-                        stroke={isSelected ? '#ffffff' : color}
-                        strokeWidth={isSelected ? '0.55' : isConnected ? '0.42' : '0.32'}
-                        opacity={isSelected || isConnected ? 1 : 0.85}
-                      />
-
-                      {/* Small group status dot on bottom-right of avatar */}
-                      <circle
-                        cx={sx + avatarR * 0.72}
-                        cy={node.y + avatarR * 0.72}
-                        r="0.95"
-                        fill={color}
-                        stroke="#09070f"
-                        strokeWidth="0.28"
-                      />
-
-                      {/* Node caption */}
-                      <text
-                        x={sx}
-                        y={node.y + avatarR + 2.9}
-                        textAnchor="middle"
-                        fill={isSelected ? '#ffffff' : 'rgba(255,255,255,0.72)'}
-                        fontSize="2.35"
-                        fontFamily="JetBrains Mono, monospace"
-                      >
-                        {shortLabel}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-
-              {/* Floating Personal Details Popover on Node Hover */}
-              <AnimatePresence>
-                {hoveredNode && hoverAnchor && (
-                  <motion.div
-                    key={hoveredNode.id}
-                    initial={{ opacity: 0, scale: 0.95, y: 4 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.96, y: 4 }}
-                    transition={{ duration: 0.16, ease: 'easeOut' }}
-                    onMouseEnter={cancelHoverClose}
-                    onMouseLeave={scheduleHoverClose}
-                    style={{
-                      left:
-                        hoverAnchor.xPct > 54
-                          ? undefined
-                          : `min(calc(100% - 296px), calc(${hoverAnchor.xPct}% + 18px))`,
-                      right:
-                        hoverAnchor.xPct > 54
-                          ? `min(calc(100% - 296px), calc(${100 - hoverAnchor.xPct}% + 18px))`
-                          : undefined,
-                      top: `clamp(12px, calc(${hoverAnchor.yPct}% - 76px), calc(100% - 210px))`,
-                    }}
-                    className="z-20 hidden w-[284px] rounded-2xl border border-violet/35 bg-[#0d0a18]/95 p-4 shadow-[0_20px_50px_rgba(0,0,0,0.75),0_0_30px_rgba(155,109,255,0.18)] backdrop-blur-xl sm:block"
-                  >
-                    <div className="flex items-center gap-3.5">
-                      <div
-                        className="size-14 shrink-0 overflow-hidden rounded-xl border bg-ink-3"
-                        style={{ borderColor: `${GROUP_COLOR[hoveredNode.group] ?? '#9b6dff'}66` }}
-                      >
-                        {hoveredNode.photoUrl && !failedPhotos.has(hoveredNode.photoUrl) ? (
-                          <img
-                            src={hoveredNode.photoUrl}
-                            alt={hoveredNode.name}
-                            className="size-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex size-full items-center justify-center bg-violet/20 font-display text-base font-semibold text-white">
-                            {getInitials(hoveredNode.name)}
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <span
-                          className="inline-block font-mono-tech text-[9px] tracking-[0.22em] uppercase"
-                          style={{ color: GROUP_COLOR[hoveredNode.group] ?? '#c4a8ff' }}
-                        >
-                          {hoveredNode.group}
-                        </span>
-                        <h4 className="truncate font-display text-base leading-tight font-semibold text-white">
-                          {hoveredNode.name}
-                        </h4>
-                        <p className="mt-0.5 truncate font-mono-tech text-[10px] tracking-[0.14em] text-terminal uppercase">
-                          {hoveredNode.role}
-                        </p>
-                      </div>
-                    </div>
-
-                    {(hoveredNode.department || hoveredNode.year) && (
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {hoveredNode.department && (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono-tech text-[9.5px] text-white/75">
-                            <Building2 className="h-2.5 w-2.5 text-violet-soft" />
-                            {hoveredNode.department}
-                          </span>
-                        )}
-                        {hoveredNode.year && (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono-tech text-[9.5px] text-white/75">
-                            <GraduationCap className="h-2.5 w-2.5 text-violet-soft" />
-                            {hoveredNode.year}
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {hoveredNode.bio && (
-                      <p className="mt-2.5 line-clamp-3 text-[12px] leading-relaxed text-mist">
-                        {hoveredNode.bio}
-                      </p>
-                    )}
-
-                    <div className="mt-3">
-                      <MemberSocialLinks member={hoveredNode} compact />
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* Right-Hand Full Personal Details Inspector */}
-            {selected && (
-              <div className="flex flex-col justify-between p-6 sm:p-7 lg:col-span-4">
-                <div>
-                  <div className="flex items-start gap-4">
-                    <div
-                      className="size-20 shrink-0 overflow-hidden rounded-2xl border bg-ink-3 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
-                      style={{ borderColor: `${GROUP_COLOR[selected.group] ?? '#9b6dff'}66` }}
-                    >
-                      {selected.photoUrl && !failedPhotos.has(selected.photoUrl) ? (
-                        <img
-                          src={selected.photoUrl}
-                          alt={selected.name}
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex size-full items-center justify-center bg-[radial-gradient(80%_80%_at_50%_20%,rgba(155,109,255,0.35),rgba(13,10,20,0.95))] font-display text-xl font-semibold text-white">
-                          {getInitials(selected.name)}
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div
-                        className="font-mono-tech text-[10px] tracking-[0.26em] uppercase"
-                        style={{ color: GROUP_COLOR[selected.group] ?? '#c4a8ff' }}
-                      >
-                        {selected.group}
-                      </div>
-                      <h3 className="mt-1.5 font-display text-2xl leading-tight font-semibold tracking-tight text-white">
-                        {selected.name}
-                      </h3>
-                      <div className="mt-1 font-mono-tech text-[11px] tracking-[0.18em] text-terminal uppercase">
-                        {selected.role}
-                      </div>
-                    </div>
-                  </div>
-
-                  {(selected.department || selected.year) && (
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {selected.department && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 font-mono-tech text-[10px] tracking-[0.12em] text-white/80 uppercase">
-                          <Building2 className="h-3 w-3 text-violet-soft" />
-                          {selected.department}
-                        </span>
-                      )}
-                      {selected.year && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 font-mono-tech text-[10px] tracking-[0.12em] text-white/80 uppercase">
-                          <GraduationCap className="h-3 w-3 text-violet-soft" />
-                          {selected.year}
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  {selected.bio && (
-                    <p className="mt-4 text-sm leading-relaxed text-mist">{selected.bio}</p>
-                  )}
-
-                  <div className="mt-4">
-                    <MemberSocialLinks member={selected} />
-                  </div>
-
-                  <div className="mt-6 border-t border-white/8 pt-4">
-                    <div className="font-mono-tech text-[10px] tracking-[0.22em] text-white/40 uppercase">
-                      Connected Nodes ({selected.connectTo.length})
-                    </div>
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {selected.connectTo.map((id) => {
-                        const node = constellationNodes.find((n) => n.id === id);
-                        if (!node) return null;
-                        const peerHasPhoto = Boolean(node.photoUrl) && !failedPhotos.has(node.photoUrl!);
-                        return (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={() => setSelectedId(node.id)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/12 bg-ink px-2.5 py-1 font-mono-tech text-[10px] text-white/75 transition-colors hover:border-violet/50 hover:text-white"
-                          >
-                            <span className="size-4 overflow-hidden rounded-full border border-white/15 bg-ink-3">
-                              {peerHasPhoto ? (
-                                <img
-                                  src={node.photoUrl!}
-                                  alt=""
-                                  className="size-full object-cover"
-                                />
-                              ) : (
-                                <span className="flex size-full items-center justify-center text-[7px] text-violet-soft">
-                                  {getInitials(node.name)}
-                                </span>
-                              )}
-                            </span>
-                            <span>{node.name}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-6 border-t border-white/8 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => openJoinClubModal()}
-                    className="group inline-flex cursor-pointer items-center gap-2 font-mono-tech text-[10.5px] tracking-[0.22em] text-violet-soft uppercase transition-colors hover:text-white"
-                  >
-                    <span>Apply to join the club roster</span>
-                    <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  </button>
-                </div>
+                {!isFullscreen && renderViewportContent(isViewportActive)}
               </div>
-            )}
-          </div>
-        </motion.div>
+
+              {/* Right-Side Glassmorphic Member Profile Experience */}
+              {selected && (
+                <div className="lg:col-span-4 lg:h-[600px]">
+                  <MemberProfilePanel
+                    selected={selected}
+                    spatialSelected={spatialSelected}
+                    allNodes={constellationNodes}
+                    failedPhotos={failedPhotos}
+                    onPhotoError={markPhotoFailed}
+                    onSelectMember={handleSelectAndFocusNode}
+                    onHoverPeer={setHoveredId}
+                    onFocusSelected={() => handleSelectAndFocusNode(selected.id)}
+                  />
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Fullscreen Exploration Mode Portal */}
+        {isFullscreen &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Fullscreen 3D Coders Club Constellation"
+              className="fixed inset-0 z-[65] flex flex-col bg-[#05030b]"
+            >
+              <ConstellationTopBar
+                filterTabs={filterTabs}
+                activeFilter={activeFilter}
+                onFilterChange={handleFilterChange}
+                nodes={constellationNodes}
+                failedPhotos={failedPhotos}
+                onSearchSelectNode={handleSelectAndFocusNode}
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={() => setIsFullscreen(false)}
+              />
+
+              <div className="relative flex-1 overflow-hidden bg-[radial-gradient(75%_75%_at_42%_50%,rgba(36,18,74,0.62),rgba(5,3,11,0.99)_78%)]">
+                <ConstellationViewportControls
+                  autoOrbit={autoOrbit}
+                  onToggleAutoOrbit={() => setAutoOrbit((v) => !v)}
+                  onResetCamera={handleResetCamera}
+                  hasSelectionFocus={hasSelectionFocus}
+                  edgeCount={edges.length}
+                />
+
+                {renderViewportContent(true)}
+
+                {/* Floating Glassmorphic Profile Inspector in Fullscreen */}
+                {selected && (
+                  <div className="pointer-events-auto absolute top-4 right-4 z-30 hidden w-[360px] lg:block xl:w-[390px]">
+                    <MemberProfilePanel
+                      selected={selected}
+                      spatialSelected={spatialSelected}
+                      allNodes={constellationNodes}
+                      failedPhotos={failedPhotos}
+                      onPhotoError={markPhotoFailed}
+                      onSelectMember={handleSelectAndFocusNode}
+                      onHoverPeer={setHoveredId}
+                      onFocusSelected={() => handleSelectAndFocusNode(selected.id)}
+                      isFullscreen
+                    />
+                  </div>
+                )}
+              </div>
+            </div>,
+            document.body
+          )}
 
         {/* Leadership */}
         {leadership.length > 0 && (
@@ -766,7 +548,19 @@ export function Team() {
                   onMouseEnter={() => selectByName(member.name)}
                   className="group"
                 >
-                  <TeamPhoto member={member} large />
+                  <div className="relative">
+                    <TeamPhoto member={member} large />
+                    {member.showInConstellation && (
+                      <button
+                        type="button"
+                        onClick={() => selectByName(member.name, true)}
+                        className="absolute top-3 right-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[#090612]/80 px-3 py-1 font-mono-tech text-[9px] tracking-[0.18em] text-white/80 uppercase opacity-0 backdrop-blur-md transition-all duration-300 group-hover:opacity-100 hover:border-violet/60 hover:text-white"
+                      >
+                        <Compass className="h-3 w-3 text-violet-soft" />
+                        <span>Locate in 3D</span>
+                      </button>
+                    )}
+                  </div>
                   <div className="mt-5 flex items-baseline justify-between gap-4">
                     <h3 className="font-display text-2xl font-semibold tracking-tight text-white">
                       {member.name}
@@ -777,7 +571,9 @@ export function Team() {
                   </div>
                   {(member.department || member.year) && (
                     <p className="mt-1 font-mono-tech text-[10px] tracking-[0.16em] text-white/45 uppercase">
-                      {[member.department, member.year].filter(Boolean).join(' · ')}
+                      {[member.department, member.year]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                   )}
                   {member.bio && (
@@ -812,7 +608,19 @@ export function Team() {
                   onMouseEnter={() => selectByName(member.name)}
                   className="group"
                 >
-                  <TeamPhoto member={member} />
+                  <div className="relative">
+                    <TeamPhoto member={member} />
+                    {member.showInConstellation && (
+                      <button
+                        type="button"
+                        onClick={() => selectByName(member.name, true)}
+                        className="absolute top-3 right-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[#090612]/80 px-2.5 py-1 font-mono-tech text-[9px] tracking-[0.16em] text-white/80 uppercase opacity-0 backdrop-blur-md transition-all duration-300 group-hover:opacity-100 hover:border-violet/60 hover:text-white"
+                      >
+                        <Compass className="h-3 w-3 text-violet-soft" />
+                        <span>3D</span>
+                      </button>
+                    )}
+                  </div>
                   <h3 className="mt-4 font-display text-lg font-semibold tracking-tight text-white">
                     {member.name}
                   </h3>
@@ -821,7 +629,9 @@ export function Team() {
                   </p>
                   {(member.department || member.year) && (
                     <p className="mt-1 font-mono-tech text-[10px] tracking-[0.15em] text-violet-soft/75 uppercase">
-                      {[member.department, member.year].filter(Boolean).join(' · ')}
+                      {[member.department, member.year]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                   )}
                   {member.bio && (
@@ -856,7 +666,19 @@ export function Team() {
                   onMouseEnter={() => selectByName(member.name)}
                   className="group"
                 >
-                  <TeamPhoto member={member} />
+                  <div className="relative">
+                    <TeamPhoto member={member} />
+                    {member.showInConstellation && (
+                      <button
+                        type="button"
+                        onClick={() => selectByName(member.name, true)}
+                        className="absolute top-3 right-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-[#090612]/80 px-2.5 py-1 font-mono-tech text-[9px] tracking-[0.16em] text-white/80 uppercase opacity-0 backdrop-blur-md transition-all duration-300 group-hover:opacity-100 hover:border-violet/60 hover:text-white"
+                      >
+                        <Compass className="h-3 w-3 text-violet-soft" />
+                        <span>3D</span>
+                      </button>
+                    )}
+                  </div>
                   <h3 className="mt-4 font-display text-lg font-semibold tracking-tight text-white">
                     {member.name}
                   </h3>
@@ -865,7 +687,9 @@ export function Team() {
                   </p>
                   {(member.department || member.year) && (
                     <p className="mt-1 font-mono-tech text-[10px] tracking-[0.15em] text-violet-soft/75 uppercase">
-                      {[member.department, member.year].filter(Boolean).join(' · ')}
+                      {[member.department, member.year]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                   )}
                   {member.bio && (
@@ -893,14 +717,16 @@ export function Team() {
             </Reveal>
             <div className="mt-8 grid gap-4 lg:grid-cols-3">
               {facultyMentors.map((member, idx) => {
-                const hasPhoto = Boolean(member.photoUrl) && !failedPhotos.has(member.photoUrl!);
+                const hasPhoto =
+                  Boolean(member.photoUrl) && !failedPhotos.has(member.photoUrl!);
                 return (
                   <StaggerCard
                     key={member.memberId}
                     index={idx}
                     columns={3}
                     onMouseEnter={() => selectByName(member.name)}
-                    className="group flex items-start gap-5 rounded-2xl border border-white/8 bg-ink-2/90 p-6 transition-colors duration-500 hover:border-violet/35 sm:p-7"
+                    onClick={() => selectByName(member.name, true)}
+                    className="group flex cursor-pointer items-start gap-5 rounded-2xl border border-white/8 bg-ink-2/90 p-6 transition-colors duration-500 hover:border-violet/35 sm:p-7"
                   >
                     <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-violet/25 bg-[radial-gradient(80%_80%_at_50%_20%,rgba(155,109,255,0.35),rgba(13,10,20,0.95))]">
                       {hasPhoto ? (
@@ -924,7 +750,9 @@ export function Team() {
                         {member.role}
                       </p>
                       {member.bio && (
-                        <p className="mt-2 text-xs leading-relaxed text-mist">{member.bio}</p>
+                        <p className="mt-2 text-xs leading-relaxed text-mist">
+                          {member.bio}
+                        </p>
                       )}
                       <div className="mt-3">
                         <MemberSocialLinks member={member} compact />
@@ -950,20 +778,23 @@ export function Team() {
                 </h3>
               </div>
               <p className="max-w-md text-sm leading-relaxed text-mist">
-                The teams that make everything possible — from technical setups to the final frame.
+                The teams that make everything possible — from technical setups
+                to the final frame.
               </p>
             </Reveal>
             <div className="mt-10 grid gap-px overflow-hidden rounded-3xl border border-white/8 bg-white/6 sm:grid-cols-2 lg:grid-cols-5">
               {divisions.map((division, idx) => {
                 const hasPhoto =
-                  Boolean(division.photoUrl) && !failedPhotos.has(division.photoUrl!);
+                  Boolean(division.photoUrl) &&
+                  !failedPhotos.has(division.photoUrl!);
                 return (
                   <StaggerCard
                     key={division.memberId}
                     index={idx}
                     columns={5}
                     onMouseEnter={() => selectByName(division.name)}
-                    className="group bg-ink-2/90 p-6 transition-colors duration-500 hover:bg-[#130e1e] sm:p-7"
+                    onClick={() => selectByName(division.name, true)}
+                    className="group cursor-pointer bg-ink-2/90 p-6 transition-colors duration-500 hover:bg-[#130e1e] sm:p-7"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span className="font-mono-tech text-[10px] tracking-[0.28em] text-violet/80">
@@ -981,7 +812,9 @@ export function Team() {
                     <h4 className="mt-6 font-display text-lg leading-snug font-semibold tracking-tight text-white">
                       {division.name}
                     </h4>
-                    <p className="mt-3 text-xs leading-relaxed text-mist">{division.bio}</p>
+                    <p className="mt-3 text-xs leading-relaxed text-mist">
+                      {division.bio}
+                    </p>
                   </StaggerCard>
                 );
               })}
