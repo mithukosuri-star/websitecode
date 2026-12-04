@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Check, Copy, Globe, MapPin, Send } from 'lucide-react';
 import { ArrowUpRight } from 'lucide-react';
 import { CLUB } from '../data/clubData';
+import { isSupabaseConfigured, supabase } from '../admin/lib/supabase';
 import { Eyebrow, Reveal, WordReveal } from './ui/Reveal';
 import { ShimmerButton } from './ui/WatermelonPrimitives';
 
@@ -10,6 +11,8 @@ export function Contact() {
   const [name, setName] = useState('');
   const [handle, setHandle] = useState('');
   const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  const [feedback, setFeedback] = useState('');
 
   const copyEmail = async () => {
     try {
@@ -21,11 +24,19 @@ export function Contact() {
     }
   };
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const subject = encodeURIComponent(name ? `Hello from ${name} — Coders' Club BBIT` : "Hello Coders' Club BBIT");
-    const body = encodeURIComponent(`${message}\n\n— ${name || 'A fellow builder'}${handle ? `\n${handle}` : ''}`);
-    window.location.href = `mailto:${CLUB.email}?subject=${subject}&body=${body}`;
+    setFeedback('');
+    if (!message.trim()) { setFeedback('Please enter a message.'); return; }
+    if (!isSupabaseConfigured) { setFeedback('The inbox is unavailable. Please email us instead.'); return; }
+    setSending(true);
+    const { error } = await supabase.from('contact_messages').insert({
+      name: name.trim(), handle: handle.trim(), message: message.trim(),
+    });
+    setSending(false);
+    if (error) { setFeedback('Could not send your message. Please try again or email us.'); return; }
+    setFeedback('Message sent. Thank you!');
+    setName(''); setHandle(''); setMessage('');
   };
 
   return (
@@ -110,7 +121,7 @@ export function Contact() {
             >
               <span className="font-mono-tech text-[11px] tracking-[0.28em] text-mist uppercase">Send a message</span>
               <p className="mt-3 text-sm leading-relaxed text-mist">
-                Write to the club directly — this opens your default mail client pre-addressed to the team.
+                Send a message directly to the club inbox, or email us using the address on this page.
               </p>
               <form onSubmit={onSubmit} className="mt-6 space-y-4">
                 <div>
@@ -119,6 +130,7 @@ export function Contact() {
                   </label>
                   <input
                     id="contact-name"
+                    maxLength={120}
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -135,6 +147,7 @@ export function Contact() {
                   </label>
                   <input
                     id="contact-handle"
+                    maxLength={160}
                     type="text"
                     value={handle}
                     onChange={(e) => setHandle(e.target.value)}
@@ -151,6 +164,7 @@ export function Contact() {
                   </label>
                   <textarea
                     id="contact-message"
+                    maxLength={4000}
                     rows={4}
                     required
                     value={message}
@@ -159,8 +173,9 @@ export function Contact() {
                     className="mt-2 w-full resize-none rounded-xl border border-white/10 bg-ink px-4 py-3 text-sm text-white placeholder:text-white/25 focus:border-violet/60 focus:outline-none"
                   />
                 </div>
-                <ShimmerButton type="submit" variant="primary" size="md" className="w-full">
-                  Compose email
+                {feedback && <p role="status" className="text-sm text-white">{feedback}</p>}
+                <ShimmerButton type="submit" disabled={sending} variant="primary" size="md" className="w-full">
+                  {sending ? 'Sending…' : 'Send message'}
                   <Send className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
                 </ShimmerButton>
               </form>

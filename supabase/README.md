@@ -1,152 +1,39 @@
-# Coder Club BBIT — Admin Backend
+# Supabase operations
 
-Supabase project: **`qdwbpalyfcgasqmrukvg`** (`coderclub-bbit-admin`, `ap-northeast-2`)
+The browser uses only the project URL and public anon key. Privileged operations rely on database RLS and `is_admin()`; a browser route or hidden button is not a security boundary. Never place service-role credentials in `VITE_` variables or commit passwords.
 
-The dashboard lives at **`/admin`** in the existing React + TypeScript app. The public
-site is untouched; the admin tree is lazy-loaded as its own bundle.
+## Migrations and privacy
 
----
+Apply `supabase/migrations/` in timestamp order using the Supabase migration tooling against a **staging** project first. Review the database's existing schema, policies and migration history before applying to an existing deployment: an earlier application table may have been created outside this repository. The migration using `CREATE TABLE IF NOT EXISTS` does not reconcile incompatible pre-existing columns or constraints. Back up data and verify the policies with an independent security review before production deployment.
 
-## Quick start
+The latest migration removes public reads from `members` and exposes a curated `public_members` view for active rows. Email, phone and bio are excluded; the bio is intentionally excluded because older accepted applications may have copied private motivation text into it. Audit any information already published and obtain consent before making member profiles active. Accepting an application creates an **inactive** member without copying motivation to the public profile; review the profile and consent before publishing it. The acceptance function is transactional and idempotent for applications linked by `member_id`; inspect historical accepted applications for duplicates before using it on them.
 
-```bash
-cp .env.example .env     # then paste the project URL + anon (publishable) key
-npm install
-npm run dev              # http://localhost:5173/admin
-```
+The built-in registration capacity counts pending, confirmed and attended registrations; cancelled and waitlisted registrations do not occupy seats. Google Forms are external and are not controlled by this limit. Closing an event prevents new built-in registrations. Event dates are displayed in the visitor's local time zone.
 
-Sign in with an administrator account. **Public sign-up is disabled** — accounts are
-provisioned by the club through the Supabase dashboard.
+Anonymous inserts are allowed for the join, built-in registration and contact forms. RLS and capacity checks do **not** provide per-visitor rate limiting or bot protection. Before relying on these public forms in production, put a verified anti-abuse/rate-limiting service in front of writes and prevent direct bypass of that service; monitor quota and abuse. Client-side honeypots alone are not sufficient.
 
-> Only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` may live in the frontend.
-> Every `VITE_*` value is inlined into the browser bundle, so a `service_role` /
-> `sb_secret_…` key must never be placed in `.env`, `.env.local`, or any `VITE_` variable.
-> The `service_role` key is used *only* server-side (SQL editor / migration runner).
+## Provision administrators
 
----
-
-## Schema
-
-| Table | Purpose | Public read | Admin write |
-|---|---|---|---|
-| `projects` | Project inventory | ✅ all rows | ✅ RLS `is_admin()` |
-| `events` | Classes, seminars, hackathons | ✅ all rows | ✅ RLS `is_admin()` |
-| `members` | Team roster | ✅ `is_active = true` only | ✅ RLS `is_admin()` |
-| `event_registrations` | Event sign-ups | ❌ none | ✅ RLS `is_admin()` |
-| `contact_messages` | Contact form inbox | ❌ none | ✅ RLS `is_admin()` |
-| `admin_users` | Administrator allowlist | ❌ none | ❌ **nobody** (service_role only) |
-
-Storage bucket **`media`** — public read, 5 MB limit, images only. Writes require
-`is_admin()`.
-
-`public.is_admin()` is a `security definer` function that checks `auth.uid()` against
-`admin_users`; every write policy calls it. Because `admin_users` has RLS enabled with
-**no** client policies, no API client can add itself to the allowlist.
-
----
-
-## Verification results
-
-All checks below ran against the live database. The runner impersonated `anon` and
-`authenticated` exactly as PostgREST does (`set role` + `request.jwt.claims`), so the
-results reflect real policy enforcement, not client-side hiding.
-
-### Access control
-
-| Check | Result |
-|---|---|
-| `anon` → `is_admin()` | `false` |
-| `anon` → insert project / event / member | **blocked by RLS** |
-| `anon` → insert into `admin_users` | **blocked by RLS** |
-| `anon` → read `admin_users` / `contact_messages` / `event_registrations` | 0 rows |
-| `anon` → delete events / update members / delete messages | `AFFECTED: 0` |
-| `anon` → read projects & events | allowed |
-| `anon` → read active member | visible |
-| `anon` → read hidden (`is_active = false`) member | 0 rows (admin still sees it) |
-| non-admin `authenticated` → insert project / event / member | **blocked by RLS** |
-| non-admin `authenticated` → insert own row into `admin_users` | **blocked** (no self-promotion) |
-| non-admin `authenticated` → read contact messages | 0 rows |
-| admin `authenticated` → `is_admin()` | `true` |
-
-### CRUD (as an administrator, against live tables)
-
-| Resource | Create | Read | Update | Delete |
-|---|---|---|---|---|
-| projects | ✅ | ✅ | ✅ (public site reflects it) | ✅ |
-| events | ✅ | ✅ | ✅ | ✅ |
-| members | ✅ | ✅ | ✅ (hide/show works) | ✅ |
-| event_registrations | ✅ (via public form) | ✅ | ✅ status → confirmed | ✅ |
-| contact_messages | ✅ (via public form) | ✅ | ✅ status → read | ✅ |
-
-### Registration business rules
-
-| Rule | Result |
-|---|---|
-| Register while `registration_open = false` | **blocked by RLS** |
-| Register while `registration_open = true` | allowed, forced to `status = 'pending'` |
-| Self-assign `status = 'confirmed'` from the public form | **blocked by RLS** |
-| Duplicate `(event_id, email)` | **blocked by unique constraint** |
-| Admin confirms a registration | `AFFECTED: 1` |
-
-### Storage
-
-| Check | Result |
-|---|---|
-| `anon` upload to `media` | **blocked by RLS** |
-| non-admin `authenticated` upload | **blocked by RLS** |
-| admin upload | allowed |
-| public read of the uploaded object | HTTP 200 |
-| bucket limits | public, 5 MB, png/jpeg/webp/gif/svg only |
-| admin delete | allowed |
-
-### Client build
-
-```
-tsc -b            → clean
-vite build        → clean
-dist/assets/AdminApp-*.js   (separate lazy chunk — public bundle unchanged)
-/admin, /admin/projects     → 200 via SPA fallback
-```
-
----
-
-## Provisioning administrators
-
-Sign-up is disabled, so add admins in the Supabase **dashboard → Authentication → Users**
-("Add user", auto-confirm), then run:
+Disable public sign-up in Supabase Auth. Create accounts through the Supabase dashboard, then grant access with a privileged database session:
 
 ```sql
 insert into public.admin_users (user_id, email)
-select id, email from auth.users where email = 'new-admin@coderclubbbit.dev'
+select id, email from auth.users where email = 'admin@example.com'
 on conflict (user_id) do nothing;
 ```
 
-Remove access by deleting the row. Deleting the row revokes every admin capability
-immediately, because all policies re-evaluate `is_admin()` per request.
+Delete the allowlist row to revoke access. The former test script contained a committed default administrator password. Removing it from the current file does **not** remove it from Git history: verify whether it was ever used, rotate the affected password and any reused passwords, and audit access.
 
----
+## Testing
 
-## Files
+`npm test` runs offline unit tests. `npm run test:admin` is an integration test that **creates and deletes records**. Run it only against a disposable project with all migrations applied, a provisioned admin and a separate non-admin account. It uses only explicit environment variables and refuses to run without the write acknowledgement:
 
-```
-src/admin/
-  AdminApp.tsx              route tree + session gate
-  components/
-    AdminLayout.tsx         responsive sidebar shell, forbidden page
-    ui.tsx                  buttons, fields, badges, modal, confirm, toasts, empty/loading
-    ImageUpload.tsx         Supabase Storage uploader with drag & drop
-  lib/
-    supabase.ts             browser client (anon key only), media URLs, error mapping
-    auth.tsx                session + server-verified admin check
-    types.ts                table row types and enum unions
-    hooks.ts                toast queue, image upload helpers
-    useCollection.ts        list loading, filtering, date helpers
-  pages/                    Login, Overview, Projects, Events, Registrations, Members, Messages
-scripts/test-admin.mjs      REST-level E2E test (npm run test:admin)
-supabase/migrations/        reviewable schema copy
-supabase/tests/rls.sql      policy assertion queries
+```sh
+TEST_SUPABASE_URL='https://your-test-project.supabase.co' \
+TEST_SUPABASE_ANON_KEY='your-test-anon-key' \
+TEST_ADMIN_EMAIL='admin@example.com' TEST_ADMIN_PASSWORD='...' \
+TEST_NONADMIN_EMAIL='nonadmin@example.com' TEST_NONADMIN_PASSWORD='...' \
+TEST_ALLOW_WRITES=disposable-project npm run test:admin
 ```
 
-`npm run test:admin` drives the real REST API with the anon key (create/read/update/delete
-for every resource, plus negative access checks). It needs outbound HTTPS to
-`*.supabase.co`, so run it from your machine rather than a restricted sandbox.
+Supply secrets through a secure local environment or CI secret store, not a committed file. The script cleans up identified test records in a `finally` block, but a process crash or interrupted network can leave fixtures behind. Never point it at production. For database-level checks, run `psql -v ON_ERROR_STOP=1 "$TEST_DATABASE_URL" -f supabase/tests/rls.sql` against the disposable project. The SQL checks roll back their fixtures and fail on failed assertions; the REST test covers admin and non-admin behavior as well. Neither test substitutes for a review of all live grants, policies and abuse controls.

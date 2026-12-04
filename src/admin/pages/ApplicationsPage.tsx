@@ -1,3 +1,4 @@
+import { csvCell } from '../../lib/csv';
 import { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -101,41 +102,20 @@ export function ApplicationsPage() {
 
   async function promoteToMember(app: JoinApplication) {
     setBusy(true);
-    const { error: statusErr } = await supabase
-      .from('join_applications')
-      .update({ status: 'accepted', notes: notesDraft.trim() })
-      .eq('id', app.id);
-
-    if (statusErr) {
-      setBusy(false);
-      toast.error('Update failed', errorMessage(statusErr));
-      return;
-    }
-
-    const { error: memErr } = await supabase.from('members').insert({
-      name: app.name,
-      email: app.email,
-      phone: app.phone ?? '',
-      role: app.domain ? `${app.domain} Builder` : 'Member',
-      group_name: 'Member',
-      department: app.department ?? '',
-      year: app.year ?? '',
-      bio: app.motivation || (app.archetype ? `${app.archetype} · ${app.domain}` : ''),
-      is_active: true,
-      show_in_constellation: true,
+    const { error: err } = await supabase.rpc('accept_application', {
+      p_application_id: app.id,
+      p_notes: notesDraft.trim(),
     });
-
     setBusy(false);
-    if (memErr) {
-      toast.error('Accepted, but could not add to Members', errorMessage(memErr));
-      await reload();
+    if (err) {
+      toast.error('Could not accept application', errorMessage(err));
       return;
     }
 
     setActive((prev) =>
       prev && prev.id === app.id ? { ...prev, status: 'accepted', notes: notesDraft.trim() } : prev
     );
-    toast.success('Accepted & added to Constellation/Members', app.name);
+    toast.success('Accepted; private member created', 'Review consent and the profile before making it public.');
     await reload();
   }
 
@@ -171,7 +151,6 @@ export function ApplicationsPage() {
       'Motivation',
       'Submitted At',
     ];
-    const escape = (v: string) => `"${(v ?? '').replace(/"/g, '""')}"`;
     const lines = [
       headers.join(','),
       ...filtered.map((r) =>
@@ -188,7 +167,7 @@ export function ApplicationsPage() {
           r.motivation,
           r.created_at,
         ]
-          .map(escape)
+          .map(csvCell)
           .join(',')
       ),
     ];

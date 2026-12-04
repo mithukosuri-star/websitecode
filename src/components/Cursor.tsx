@@ -10,6 +10,8 @@ export function Cursor() {
 
   useEffect(() => {
     if (reduced || !window.matchMedia('(pointer: fine)').matches) {
+      // Synchronize with the browser or reset transient UI state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setEnabled(false);
       return;
     }

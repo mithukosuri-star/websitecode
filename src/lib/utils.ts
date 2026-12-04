@@ -11,6 +11,8 @@ export function usePrefersReducedMotion(): boolean {
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    // Synchronize with the browser or reset transient UI state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setReduced(mq.matches);
     const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
     mq.addEventListener('change', onChange);
@@ -25,6 +27,8 @@ export function useIsMobile(breakpoint = 768): boolean {
 
   useEffect(() => {
     const mq = window.matchMedia(`(max-width: ${breakpoint - 1}px)`);
+    // Synchronize with the browser or reset transient UI state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMobile(mq.matches);
     const onChange = (e: MediaQueryListEvent) => setMobile(e.matches);
     mq.addEventListener('change', onChange);
@@ -44,6 +48,8 @@ export function useWebGLAvailable(): boolean | null {
         canvas.getContext('webgl2') ||
         canvas.getContext('webgl') ||
         canvas.getContext('experimental-webgl');
+      // Synchronize with the browser or reset transient UI state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setAvailable(!!ctx);
     } catch {
       setAvailable(false);

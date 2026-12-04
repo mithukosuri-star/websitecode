@@ -1,8 +1,10 @@
-import { useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { ArrowUpRight, Calendar, CheckCircle2, CodeXml, Copy, Users } from 'lucide-react';
 import { useState } from 'react';
-import { PROJECTS, PROJECT_INVENTORY } from '../data/clubData';
+import type { ProjectItem } from '../data/clubData';
+import type { Project } from '../admin/lib/types';
+import { isSupabaseConfigured, mediaUrl, supabase } from '../admin/lib/supabase';
 import { useIsMobile, usePrefersReducedMotion } from '../lib/utils';
 import { openJoinClubModal } from '../lib/joinModal';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
@@ -13,7 +15,7 @@ import { SegmentedProgress, ShimmerButton, SpotlightCard } from './ui/Watermelon
  * steps, status chips) adapted into a build-pipeline panel for the club's
  * featured open-source project, replacing a static tech-stack bar.
  */
-function PipelinePanel({ project }: { project: (typeof PROJECTS)[number] }) {
+function PipelinePanel({ project }: { project: ProjectItem }) {
   const [copied, setCopied] = useState(false);
 
   const copyClone = async () => {
@@ -85,7 +87,35 @@ export function Projects() {
   const reduced = usePrefersReducedMotion();
   const isMobile = useIsMobile(768);
   const allowParallax = !reduced && !isMobile;
-  const project = PROJECTS[0];
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [error, setError] = useState<string | null>(isSupabaseConfigured ? null : 'Project inventory is not configured.');
+  const load = useCallback(async () => {
+    if (!isSupabaseConfigured) return;
+    const { data, error: err } = await supabase.from('projects').select('*')
+      .order('featured', { ascending: false }).order('sort_order', { ascending: true });
+    if (err) setError('Unable to load projects. Please try again later.');
+    else { setProjects((data ?? []) as Project[]); setError(null); }
+    setLoading(false);
+  }, []);
+  useEffect(() => {
+    // The request resolves asynchronously before updating state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+    window.addEventListener('focus', load);
+    return () => window.removeEventListener('focus', load);
+  }, [load]);
+  const row = projects[0];
+  const project: ProjectItem | null = row ? {
+    id: row.id, title: row.title, status: row.status, year: row.year, domain: row.domain,
+    summary: row.summary, contributors: row.contributors, cloneCmd: row.clone_cmd,
+    stack: Array.isArray(row.stack) && row.stack.length ? row.stack : [{ name: 'Stack TBA', share: 0 }],
+    links: Array.isArray(row.links) ? row.links.filter((link) => /^https?:\/\//i.test(link.href)) : [],
+    image: row.image_url || mediaUrl(row.image_path) || '/logo.svg',
+    pipeline: Array.isArray(row.pipeline) ? row.pipeline.map((step, i) => ({
+      ...step, id: String(i), status: step.status === 'verified' ? 'verified' : 'ready',
+    })) : [],
+  } : null;
 
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start start', 'end end'] });
@@ -108,6 +138,15 @@ export function Projects() {
   const captionOpacity = useTransform(smooth, [0.55, 0.95], [0, 1]);
   const captionY = useTransform(smooth, [0.55, 0.95], [18, 0]);
 
+  if (!project) return (
+    <section id="projects" className="border-b border-white/6 py-24 sm:py-32">
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+        <Eyebrow index="04">Selected projects</Eyebrow>
+        <p role="status" className="mt-10 text-mist">{loading ? 'Loading projects…' : error || 'No projects published yet.'}</p>
+      </div>
+    </section>
+  );
+
   return (
     <section id="projects" className="relative border-b border-white/6 py-24 sm:py-32 lg:py-40">
       <div
@@ -117,6 +156,7 @@ export function Projects() {
       />
       <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
         <Eyebrow index="04">Selected projects</Eyebrow>
+        {error && <p role="alert" className="mt-4 text-mist">{error}</p>}
 
         <div className="mt-10 flex flex-col justify-between gap-8 lg:mt-16 lg:flex-row lg:items-end">
           <h2 className="font-display text-[clamp(2.4rem,5.6vw,5.4rem)] leading-[0.92] font-semibold tracking-[-0.04em] text-white">
@@ -188,7 +228,7 @@ export function Projects() {
               >
                 <img
                   src={project.image}
-                  alt="Wireframe render illustrating the IGI2 MEF Viewer project"
+                  alt={`Illustration for ${project.title}`}
                   className="h-full w-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-transparent" />
@@ -228,7 +268,7 @@ export function Projects() {
               <div className="relative min-h-[280px] overflow-hidden sm:min-h-[380px]">
                 <img
                   src={project.image}
-                  alt="Wireframe render illustrating the IGI2 MEF Viewer project"
+                  alt={`Illustration for ${project.title}`}
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-1000 hover:scale-[1.03]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-ink-2 via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-transparent lg:to-ink-2" />
@@ -311,12 +351,29 @@ export function Projects() {
           </Reveal>
         </div>
 
+        {projects.length > 1 && (
+          <div className="mt-10 grid gap-4 sm:grid-cols-2">
+            {projects.slice(1).map((item) => (
+              <article key={item.id} className="rounded-3xl border border-white/10 bg-ink-2 p-7">
+                <p className="font-mono-tech text-xs text-violet-soft">{item.status} · {item.year} · {item.domain}</p>
+                <h3 className="mt-3 font-display text-2xl font-semibold text-white">{item.title}</h3>
+                <p className="mt-3 text-sm text-mist">{item.summary}</p>
+                <div className="mt-4 flex flex-wrap gap-4">
+                  {Array.isArray(item.links) && item.links.filter((link) => /^https?:\/\//i.test(link.href)).map((link, i) => (
+                    <a key={`${link.href}-${i}`} href={link.href} target="_blank" rel="noopener noreferrer" className="text-sm text-violet-soft hover:text-white">{link.label} ↗</a>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
         <div className="mt-10 grid gap-px overflow-hidden rounded-3xl border border-white/8 bg-white/6 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: 'Total projects', value: PROJECT_INVENTORY.total },
-            { label: 'Live deployments', value: PROJECT_INVENTORY.live },
-            { label: 'In progress', value: PROJECT_INVENTORY.inProgress },
-            { label: 'Domains covered', value: PROJECT_INVENTORY.domainsCovered },
+            { label: 'Total projects', value: projects.length },
+            { label: 'Live deployments', value: projects.filter((p) => p.status === 'Live').length },
+            { label: 'In progress', value: projects.filter((p) => p.status === 'In progress').length },
+            { label: 'Domains covered', value: new Set(projects.map((p) => p.domain)).size },
           ].map((stat, idx) => (
             <StaggerCard key={stat.label} index={idx} columns={4} className="bg-ink-2 p-6 sm:p-7">
               <div className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">{stat.value}</div>
@@ -328,9 +385,9 @@ export function Projects() {
         <Reveal className="mt-8 flex flex-col items-start justify-between gap-4 rounded-3xl border border-dashed border-white/12 bg-ink-2/50 p-6 sm:flex-row sm:items-center sm:p-8">
           <div>
             <div className="font-mono-tech text-[10px] tracking-[0.26em] text-violet-soft uppercase">
-              {PROJECT_INVENTORY.endNote}
+              End of inventory
             </div>
-            <p className="mt-1 text-sm text-mist">Have a build in progress? Ship it with the club and claim slot #PX-002.</p>
+            <p className="mt-1 text-sm text-mist">Have a build in progress? Ship it with the club.</p>
           </div>
           <ShimmerButton
             onClick={() => openJoinClubModal({ domain: 'Open Source' })}

@@ -179,6 +179,8 @@ export function CountUp({ value, suffix = '' }: CountUpProps) {
   useEffect(() => {
     if (!inView) return;
     if (reduced) {
+      // Synchronize with the browser or reset transient UI state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDisplay(value);
       return;
     }

@@ -26,6 +26,7 @@ import {
 } from '../../data/clubData';
 import { cn, usePrefersReducedMotion } from '../../lib/utils';
 import { openJoinClubModal } from '../../lib/joinModal';
+import { useDialogFocus } from '../../lib/useDialogFocus';
 
 interface CommandItem {
   id: string;
@@ -48,6 +49,7 @@ interface CommandPaletteProps {
  * Supports Cmd/Ctrl+K, "/" shortcut outside inputs, arrow keys, Enter & Escape.
  */
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
+  const dialogRef = useDialogFocus(open);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [copiedToast, setCopiedToast] = useState(false);
@@ -201,11 +203,15 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   }, [filtered]);
 
   useEffect(() => {
+    // Synchronize with the browser or reset transient UI state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setActiveIndex(0);
   }, [query, open]);
 
   useEffect(() => {
     if (!open) {
+      // Synchronize with the browser or reset transient UI state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setQuery('');
       return;
     }
@@ -243,6 +249,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       {open && (
         <div
           className="fixed inset-0 z-[90] flex items-start justify-center px-4 pt-[12vh] sm:pt-[15vh]"
+          ref={dialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label="Club command palette"
