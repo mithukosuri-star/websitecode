@@ -60,6 +60,7 @@ export interface ClubEvent {
   poster_path: string | null;
   capacity: number | null;
   registration_open: boolean;
+  google_form_url: string | null;
   extras: string[];
   created_at: string;
   updated_at: string;

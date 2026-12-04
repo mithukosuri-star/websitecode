@@ -1,5 +1,20 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, MapPin, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
+import {
+  CalendarDays,
+  CheckCircle2,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
+  Link2,
+  MapPin,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase, errorMessage, mediaUrl } from '../lib/supabase';
 import { useToasts } from '../lib/hooks';
@@ -11,6 +26,7 @@ import {
   fromLocalInput,
 } from '../lib/useCollection';
 import { EVENT_KINDS, type ClubEvent, type EventKind } from '../lib/types';
+import { parseGoogleFormInput } from '../../lib/googleForms';
 import {
   Badge,
   Button,
@@ -38,6 +54,7 @@ type Draft = {
   location: string;
   capacity: string;
   registration_open: boolean;
+  google_form_url: string;
   poster_path: string | null;
   poster_url: string | null;
 };
@@ -52,6 +69,7 @@ const EMPTY: Draft = {
   location: 'BBIT',
   capacity: '',
   registration_open: true,
+  google_form_url: '',
   poster_path: null,
   poster_url: null,
 };
@@ -66,10 +84,16 @@ export function EventsPage() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ClubEvent | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [previewForm, setPreviewForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ClubEvent | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const formInfo = useMemo(
+    () => parseGoogleFormInput(draft.google_form_url),
+    [draft.google_form_url]
+  );
 
   const filtered = useMemo(
     () =>
@@ -87,6 +111,7 @@ export function EventsPage() {
   function openCreate() {
     setEditing(null);
     setDraft(EMPTY);
+    setPreviewForm(false);
     setFormError(null);
     setOpen(true);
   }
@@ -103,9 +128,11 @@ export function EventsPage() {
       location: event.location,
       capacity: event.capacity === null ? '' : String(event.capacity),
       registration_open: event.registration_open,
+      google_form_url: event.google_form_url ?? '',
       poster_path: event.poster_path,
       poster_url: event.poster_url,
     });
+    setPreviewForm(false);
     setFormError(null);
     setOpen(true);
   }
@@ -114,6 +141,10 @@ export function EventsPage() {
     setFormError(null);
     if (!draft.title.trim()) {
       setFormError('An event title is required.');
+      return;
+    }
+    if (!formInfo.valid) {
+      setFormError(formInfo.error ?? 'Please enter a valid Google Form link.');
       return;
     }
     setSaving(true);
@@ -127,6 +158,7 @@ export function EventsPage() {
       location: draft.location.trim(),
       capacity: draft.capacity.trim() === '' ? null : Number(draft.capacity),
       registration_open: draft.registration_open,
+      google_form_url: formInfo.normalizedUrl,
       poster_path: draft.poster_path,
       poster_url: draft.poster_url,
     };
@@ -141,7 +173,12 @@ export function EventsPage() {
       return;
     }
     setOpen(false);
-    toast.success(editing ? 'Event updated' : 'Event created', payload.title);
+    toast.success(
+      editing ? 'Event updated' : 'Event created',
+      payload.google_form_url
+        ? `${payload.title} · Google Form live on public site`
+        : payload.title
+    );
     await reload();
   }
 
@@ -164,7 +201,7 @@ export function EventsPage() {
       <PageHeader
         eyebrow="Programming"
         title="Events"
-        description="Schedule classes, seminars and hackathons. Posters and registration toggles are live on the site."
+        description="Schedule classes, seminars, workshops and hackathons. Attach a Google Form so visitors can fill it out on the public site and responses land directly in your Google Form."
         actions={
           <Button variant="primary" icon={<Plus className="size-3.5" />} onClick={openCreate}>
             New event
@@ -222,7 +259,7 @@ export function EventsPage() {
             title={rows.length === 0 ? 'No events scheduled' : 'No matching events'}
             description={
               rows.length === 0
-                ? 'Create the first event to start collecting registrations.'
+                ? 'Create an event and attach a Google Form to start collecting responses.'
                 : 'Adjust your search or clear the type filter.'
             }
             action={
@@ -248,6 +285,8 @@ export function EventsPage() {
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((event) => {
             const poster = event.poster_url || mediaUrl(event.poster_path);
+            const parsedCardForm = parseGoogleFormInput(event.google_form_url);
+            const hasGoogleForm = !parsedCardForm.empty && parsedCardForm.valid;
             return (
               <article
                 key={event.id}
@@ -265,8 +304,9 @@ export function EventsPage() {
                       <CalendarDays className="size-6 text-white/15" />
                     </div>
                   )}
-                  <div className="absolute top-2 left-2 flex gap-1.5">
+                  <div className="absolute top-2 left-2 flex flex-wrap gap-1.5">
                     <Badge tone="violet">{event.kind}</Badge>
+                    {hasGoogleForm && <Badge tone="green">Google Form</Badge>}
                     {!event.registration_open && <Badge tone="red">Closed</Badge>}
                   </div>
                 </div>
@@ -291,30 +331,57 @@ export function EventsPage() {
                       · {event.mode}
                     </span>
                   </div>
-                  <div className="mt-3 flex items-center justify-between border-t border-white/8 pt-3">
-                    <Link
-                      to={`/admin/registrations?event=${event.id}`}
-                      className="font-mono-tech text-[10px] tracking-[0.12em] text-violet-soft/80 uppercase hover:text-violet-soft"
-                    >
-                      View registrations →
-                    </Link>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(event)}
-                        aria-label={`Edit ${event.title}`}
-                        className="rounded-md p-1.5 text-white/40 hover:bg-white/8 hover:text-white"
-                      >
-                        <Pencil className="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPendingDelete(event)}
-                        aria-label={`Delete ${event.title}`}
-                        className="rounded-md p-1.5 text-white/40 hover:bg-[#ef4444]/15 hover:text-[#ff9a9a]"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
+                  <div className="mt-auto pt-3">
+                    <div className="flex items-center justify-between gap-2 border-t border-white/8 pt-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                        {hasGoogleForm && parsedCardForm.adminResponsesUrl ? (
+                          <a
+                            href={parsedCardForm.adminResponsesUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-mono-tech text-[10px] tracking-[0.12em] text-[#7ce8b4] uppercase hover:text-white"
+                          >
+                            <FileSpreadsheet className="size-3" />
+                            <span>Google Form / Responses</span>
+                            <ExternalLink className="size-2.5" />
+                          </a>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openEdit(event)}
+                              className="inline-flex items-center gap-1 font-mono-tech text-[10px] tracking-[0.12em] text-violet-soft/85 uppercase hover:text-white"
+                            >
+                              <Link2 className="size-3" />
+                              <span>Attach Google Form</span>
+                            </button>
+                            <Link
+                              to={`/admin/registrations?event=${event.id}`}
+                              className="font-mono-tech text-[10px] tracking-[0.12em] text-white/40 uppercase hover:text-violet-soft"
+                            >
+                              Registrations →
+                            </Link>
+                          </>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(event)}
+                          aria-label={`Edit ${event.title}`}
+                          className="rounded-md p-1.5 text-white/40 hover:bg-white/8 hover:text-white"
+                        >
+                          <Pencil className="size-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPendingDelete(event)}
+                          aria-label={`Delete ${event.title}`}
+                          className="rounded-md p-1.5 text-white/40 hover:bg-[#ef4444]/15 hover:text-[#ff9a9a]"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -332,7 +399,7 @@ export function EventsPage() {
         open={open}
         onClose={() => setOpen(false)}
         title={editing ? 'Edit event' : 'New event'}
-        description="Poster, schedule and registration availability."
+        description="Poster, schedule, Google Form attachment and registration availability."
         size="lg"
         footer={
           <>
@@ -422,6 +489,105 @@ export function EventsPage() {
               placeholder="What will be covered in this session?"
             />
           </Field>
+
+          {/* Google Form attachment */}
+          <div className="rounded-xl border border-violet/25 bg-violet/[0.04] p-4">
+            <Field
+              label="Google Form (link or <iframe> embed code)"
+              error={!formInfo.empty && !formInfo.valid ? formInfo.error : undefined}
+              hint={
+                formInfo.empty
+                  ? 'Paste a Google Form link (docs.google.com/forms/… or forms.gle/…) or <iframe> embed code. Visitors see and fill it on the public page, and responses go straight to your Google Form Responses tab.'
+                  : undefined
+              }
+            >
+              <div className="relative">
+                <Link2 className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-violet-soft/70" />
+                <Input
+                  value={draft.google_form_url}
+                  onChange={(e) => setDraft({ ...draft, google_form_url: e.target.value })}
+                  placeholder="https://docs.google.com/forms/d/e/…/viewform or https://forms.gle/…"
+                  className="pr-9 pl-9 font-mono-tech text-[11.5px]"
+                />
+                {draft.google_form_url && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraft({ ...draft, google_form_url: '' });
+                      setPreviewForm(false);
+                    }}
+                    aria-label="Clear Google Form link"
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-white/35 hover:bg-white/10 hover:text-white"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                )}
+              </div>
+            </Field>
+
+            {!formInfo.empty && formInfo.valid && (
+              <div className="mt-3 flex flex-col gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[#7ce8b4]">
+                    <CheckCircle2 className="size-3.5 shrink-0" />
+                    {formInfo.embedUrl
+                      ? 'Ready — Embedded directly on the public website'
+                      : 'Ready — Opens Google Form for visitors in a new tab'}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {formInfo.embedUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewForm((v) => !v)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1 font-mono-tech text-[10px] tracking-[0.12em] text-white/75 uppercase hover:border-violet/45 hover:text-white"
+                      >
+                        {previewForm ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
+                        {previewForm ? 'Hide preview' : 'Preview form'}
+                      </button>
+                    )}
+                    {formInfo.externalUrl && (
+                      <a
+                        href={formInfo.externalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1 font-mono-tech text-[10px] tracking-[0.12em] text-violet-soft uppercase hover:border-violet/45 hover:text-white"
+                      >
+                        <span>Open form</span>
+                        <ExternalLink className="size-3" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {formInfo.convertedFromEdit && (
+                  <p className="rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+                    Editor link converted to public <span className="font-mono-tech">/viewform</span> URL.
+                    Make sure your Google Form is published and accepting responses so visitors can submit it.
+                  </p>
+                )}
+
+                {formInfo.isShortLink && (
+                  <p className="text-[11px] leading-relaxed text-white/45">
+                    Tip: <span className="font-mono-tech">forms.gle</span> short links open Google Forms in a
+                    new tab. Paste the full <span className="font-mono-tech">docs.google.com/forms/…</span>{' '}
+                    link or <span className="font-mono-tech">&lt;iframe&gt;</span> embed code if you prefer
+                    embedding the form directly inside your website.
+                  </p>
+                )}
+
+                {previewForm && formInfo.embedUrl && (
+                  <div className="overflow-hidden rounded-xl border border-white/12 bg-white">
+                    <iframe
+                      src={formInfo.embedUrl}
+                      title="Google Form preview"
+                      className="h-[380px] w-full border-0"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <ImageUpload
             value={draft.poster_path}
             url={draft.poster_url}
@@ -437,7 +603,7 @@ export function EventsPage() {
               checked={draft.registration_open}
               onChange={(registration_open) => setDraft({ ...draft, registration_open })}
               label="Registration open"
-              description="When off, the public registration form rejects submissions for this event."
+              description="When on, visitors on the public page can open and submit the attached Google Form (or built-in sign-up). Turn off to hide the form and close registration."
             />
           </div>
         </div>

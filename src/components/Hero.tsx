@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { ArrowDown, ArrowUpRight, Sparkles } from 'lucide-react';
 import { HERO_DATA } from '../data/clubData';
+import type { PublicEventItem } from '../lib/publicEvents';
 import { EASE_OUT_EXPO, useIsMobile, usePrefersReducedMotion, useWebGLAvailable } from '../lib/utils';
 import { WordReveal } from './ui/Reveal';
 import { Magnetic } from './ui/Magnetic';
@@ -17,7 +18,13 @@ function HeroFallback() {
   );
 }
 
-export function Hero({ ready = true }: { ready?: boolean }) {
+export function Hero({
+  ready = true,
+  featuredEvent = null,
+}: {
+  ready?: boolean;
+  featuredEvent?: PublicEventItem | null;
+}) {
   const webglOk = useWebGLAvailable();
   const reduced = usePrefersReducedMotion();
   const isMobile = useIsMobile(768);
@@ -103,22 +110,62 @@ export function Hero({ ready = true }: { ready?: boolean }) {
               transition={{ duration: 0.9, delay: 0.15, ease: EASE_OUT_EXPO }}
               className="flex flex-wrap items-start justify-between gap-4"
             >
-              <div className="flex items-center gap-3">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-violet" />
-                </span>
-                <span className="font-mono-tech text-[11px] tracking-[0.3em] text-white/80 uppercase">
-                  {HERO_DATA.eyebrow}
-                </span>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-violet" />
+                  </span>
+                  <span className="font-mono-tech text-[11px] tracking-[0.3em] text-white/80 uppercase">
+                    {HERO_DATA.eyebrow}
+                  </span>
+                </div>
+                {featuredEvent && (
+                  <a
+                    href="#events"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      document
+                        .getElementById('events')
+                        ?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+                      window.dispatchEvent(
+                        new CustomEvent('coders:open-event-form', { detail: featuredEvent.id })
+                      );
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-terminal/35 bg-terminal/10 px-3 py-1 font-mono-tech text-[10px] tracking-[0.18em] text-terminal uppercase transition-colors hover:border-terminal/60 hover:bg-terminal/18"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-terminal" />
+                    <span className="max-w-[180px] truncate sm:max-w-[240px]">
+                      {featuredEvent.title}
+                    </span>
+                    <span className="text-white/80">· Register →</span>
+                  </a>
+                )}
               </div>
               <div className="hidden items-center gap-6 font-mono-tech text-[11px] tracking-[0.22em] text-mist uppercase md:flex">
-                {HERO_DATA.terminal.slice(1).map((item) => (
-                  <span key={item.k} className="flex items-center gap-2">
-                    <span className="text-white/40">{item.k}</span>
-                    <span className={item.k === 'status' ? 'text-violet-soft' : 'text-white'}>{item.v}</span>
-                  </span>
-                ))}
+                {HERO_DATA.terminal.slice(1).map((item) => {
+                  const value =
+                    item.k === 'next event' && featuredEvent
+                      ? featuredEvent.title.slice(0, 18)
+                      : item.v;
+                  return (
+                    <span key={item.k} className="flex items-center gap-2">
+                      <span className="text-white/40">{item.k}</span>
+                      {item.k === 'next event' && featuredEvent ? (
+                        <a
+                          href="#events"
+                          className="text-terminal transition-colors hover:text-white"
+                        >
+                          {value}
+                        </a>
+                      ) : (
+                        <span className={item.k === 'status' ? 'text-violet-soft' : 'text-white'}>
+                          {value}
+                        </span>
+                      )}
+                    </span>
+                  );
+                })}
               </div>
             </motion.div>
 

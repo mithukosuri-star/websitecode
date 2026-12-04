@@ -201,13 +201,31 @@ async function main() {
     check('CREATE event', error === null && data?.id, error?.message);
     eventId = data?.id;
 
+    const testGoogleForm = 'https://docs.google.com/forms/d/e/1FAIpQLSeTestFormIdentifier12345/viewform';
     const { data: updated, error: updErr } = await admin
       .from('events')
-      .update({ capacity: 75, registration_open: false })
+      .update({ capacity: 75, registration_open: false, google_form_url: testGoogleForm })
       .eq('id', eventId)
       .select()
       .single();
-    check('UPDATE event', updErr === null && updated?.capacity === 75, updErr?.message);
+    check(
+      'UPDATE event (including Google Form link)',
+      updErr === null && updated?.capacity === 75 && updated?.google_form_url === testGoogleForm,
+      updErr?.message
+    );
+
+    const { data: anonEvent } = await anon
+      .from('events')
+      .select('google_form_url')
+      .eq('id', eventId)
+      .single();
+    check('public read sees attached google_form_url', anonEvent?.google_form_url === testGoogleForm);
+
+    const { error: badUrlErr } = await admin
+      .from('events')
+      .update({ google_form_url: 'javascript:alert(1)' })
+      .eq('id', eventId);
+    check('check constraint rejects non-Google-Form URLs', !!badUrlErr, badUrlErr?.message);
   }
 
   // ── Registrations ────────────────────────────────────────────
