@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { GitHubSky } from '@/components/ui/git-hub-sky';
 import { useAuth } from '../lib/auth';
 import { Button } from './ui';
 
@@ -136,9 +137,10 @@ export function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-ink text-white">
+      <GitHubSky variant="background" starCount={240} seed={84} />
       <div className="pointer-events-none fixed inset-0 z-0">
         <div className="absolute top-[-24%] left-[18%] h-[420px] w-[420px] rounded-full bg-violet/10 blur-[150px]" />
-        <div className="bg-grid-lines absolute inset-0 opacity-40" />
+        <div className="bg-grid-lines absolute inset-0 opacity-30" />
       </div>
 
       {/* Desktop sidebar */}

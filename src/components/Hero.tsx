@@ -67,7 +67,7 @@ export function Hero({
       >
         <motion.div
           style={allow3DScroll ? { scale, rotateX, y, transformOrigin: 'center center', willChange: 'transform' } : undefined}
-          className="relative isolate flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-ink md:rounded-[28px]"
+          className="relative isolate flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-ink/30 md:rounded-[28px]"
         >
           {allow3DScroll && (
             <motion.div
@@ -81,12 +81,12 @@ export function Hero({
             className="pointer-events-none absolute inset-0 -z-10"
             style={{
               background:
-                'radial-gradient(120% 80% at 50% 0%, rgba(90,42,150,0.32) 0%, rgba(22,16,25,0.62) 42%, #07060b 78%)',
+                'radial-gradient(120% 80% at 50% 0%, rgba(90,42,150,0.28) 0%, rgba(22,16,25,0.34) 45%, transparent 82%)',
             }}
           />
           <div
             aria-hidden="true"
-            className="bg-grid-lines pointer-events-none absolute inset-0 -z-10 opacity-45 [mask-image:radial-gradient(70%_60%_at_50%_35%,black,transparent)]"
+            className="bg-grid-lines pointer-events-none absolute inset-0 -z-10 opacity-40 [mask-image:radial-gradient(70%_60%_at_50%_35%,black,transparent)]"
           />
           {webglOk === false ? (
             <HeroFallback />
@@ -95,11 +95,11 @@ export function Hero({
           )}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[62%] bg-gradient-to-t from-ink via-ink/80 to-transparent"
+            className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[62%] bg-gradient-to-t from-ink/75 via-ink/30 to-transparent"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-36 bg-gradient-to-b from-ink/80 to-transparent"
+            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-36 bg-gradient-to-b from-ink/55 to-transparent"
           />
 
           <div className="mx-auto flex min-h-[100svh] w-full max-w-[1440px] flex-col justify-between px-5 pt-28 pb-7 sm:px-8 lg:px-12 lg:pt-32 lg:pb-10">

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Eye, EyeOff, Lock, ShieldCheck, Terminal } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { GitHubSky } from '@/components/ui/git-hub-sky';
 import { Button, Field, Input } from '../components/ui';
 
 export function LoginPage() {
@@ -26,18 +27,19 @@ export function LoginPage() {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-ink px-4 py-12">
+      <GitHubSky variant="background" starCount={240} seed={84} />
       {/* ambient background */}
-      <div className="pointer-events-none absolute inset-0">
+      <div className="pointer-events-none absolute inset-0 z-0">
         <div className="absolute top-[-20%] left-1/2 h-[540px] w-[540px] -translate-x-1/2 rounded-full bg-violet/18 blur-[140px]" />
         <div className="absolute bottom-[-18%] left-[12%] h-[380px] w-[380px] rounded-full bg-electric/14 blur-[130px]" />
-        <div className="bg-grid-lines absolute inset-0 opacity-60" />
+        <div className="bg-grid-lines absolute inset-0 opacity-45" />
       </div>
 
       <motion.div
         initial={{ opacity: 0, y: 22 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="relative w-full max-w-[420px]"
+        className="relative z-10 w-full max-w-[420px]"
       >
         <div className="mb-7 flex flex-col items-center text-center">
           <div className="mb-4 flex size-11 items-center justify-center rounded-xl border border-violet/30 bg-violet/12 shadow-[0_0_40px_-8px_rgba(155,109,255,0.6)]">
