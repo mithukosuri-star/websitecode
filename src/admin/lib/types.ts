@@ -66,12 +66,19 @@ export interface ClubEvent {
   updated_at: string;
 }
 
-export type MemberGroup = 'Leadership' | 'Domain leads' | 'Faculty & mentors' | 'Core team' | 'Member';
+export type MemberGroup =
+  | 'Leadership'
+  | 'Domain leads'
+  | 'Faculty & mentors'
+  | 'Divisions'
+  | 'Core team'
+  | 'Member';
 
 export interface Member {
   id: string;
   name: string;
   email: string | null;
+  phone: string;
   role: string;
   group_name: MemberGroup;
   department: string;
@@ -81,6 +88,12 @@ export interface Member {
   photo_path: string | null;
   github_url: string | null;
   linkedin_url: string | null;
+  instagram_url: string | null;
+  constellation_key: string | null;
+  show_in_constellation: boolean;
+  node_x: number | null;
+  node_y: number | null;
+  connect_to: string[];
   is_active: boolean;
   sort_order: number;
   created_at: string;
@@ -131,6 +144,7 @@ export const MEMBER_GROUPS: MemberGroup[] = [
   'Leadership',
   'Domain leads',
   'Faculty & mentors',
+  'Divisions',
   'Core team',
   'Member',
 ];
