@@ -164,6 +164,8 @@ export function Team() {
     facultyMentors,
     coreMembers,
     divisions,
+    loading: rosterLoading,
+    error: rosterError,
   } = usePublicMembers();
 
   const [selectedId, setSelectedId] = useState('akash');
@@ -285,6 +287,9 @@ export function Team() {
 
       <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
         <Eyebrow index="05">Team & member constellation</Eyebrow>
+        {rosterLoading && <p role="status" className="mt-4 text-mist">Loading team roster…</p>}
+        {rosterError && <p role="alert" className="mt-4 text-mist">Unable to load the team roster. Please try again later.</p>}
+        {!rosterLoading && !rosterError && constellationNodes.length === 0 && <p className="mt-4 text-mist">No team members are currently published.</p>}
 
         <div className="mt-10 flex flex-col justify-between gap-8 lg:mt-16 lg:flex-row lg:items-end">
           <h2 className="font-display text-[clamp(2.4rem,5.6vw,5.4rem)] leading-[0.92] font-semibold tracking-[-0.04em] text-white">

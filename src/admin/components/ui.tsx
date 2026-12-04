@@ -11,6 +11,7 @@ import {
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, Check, Info, Loader2, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useDialogFocus } from '../../lib/useDialogFocus';
 import type { Toast } from '../lib/hooks';
 import type { BadgeTone } from '../lib/status';
 
@@ -220,6 +221,7 @@ export function Modal({
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
 }) {
+  const dialogRef = useDialogFocus(open);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -248,6 +250,8 @@ export function Modal({
             className="fixed inset-0 bg-black/75 backdrop-blur-sm"
           />
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={title}

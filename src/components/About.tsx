@@ -1,5 +1,5 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { AnimatePresence, motion, useScroll } from 'framer-motion';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-motion';
 import { Code2, GitBranch, Mic, Trophy, Users, Zap } from 'lucide-react';
 import { ABOUT_STORY, CLUB_STATS, CORE_ACTIVITIES } from '../data/clubData';
 import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
@@ -33,15 +33,15 @@ export function About() {
     offset: ['start 0.35', 'end 0.7'],
   });
 
-  scrollYProgress.on('change', (v) => {
+  useMotionValueEvent(scrollYProgress, 'change', (v) => {
     if (Date.now() < lockUntil) return;
     setActiveStage(Math.min(2, Math.max(0, Math.floor(v * 3))));
   });
 
-  const hoverStage = (idx: number) => {
+  const hoverStage = useCallback((idx: number) => {
     if (Date.now() < lockUntil) return;
     setActiveStage(idx);
-  };
+  }, [lockUntil]);
 
   const jumpStage = (idx: number) => {
     setLockUntil(Date.now() + 1400);

@@ -1,3 +1,4 @@
+import { csvCell } from '../../lib/csv';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Download, ExternalLink, FileSpreadsheet, Search, Trash2, Users } from 'lucide-react';
@@ -122,7 +123,7 @@ export function RegistrationsPage() {
         row.events?.title ?? '',
         row.created_at,
       ]
-        .map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`)
+        .map(csvCell)
         .join(',')
     );
     const blob = new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv' });

@@ -36,13 +36,8 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
     cbRef.current = onComplete;
   }, [onComplete]);
 
-  const lineStops = useMemo(() => {
-    let total = 0;
-    return BOOT_LINES.map((l) => {
-      total += l.text.length + 1;
-      return total;
-    });
-  }, []);
+  const lineStops = useMemo(() => BOOT_LINES.map((_, i) =>
+    BOOT_LINES.slice(0, i + 1).reduce((total, line) => total + line.text.length + 1, 0)), []);
 
   const triggerExit = useCallback(() => {
     if (!doneRef.current) {
@@ -119,10 +114,8 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
   }, []);
 
   const renderedLines = useMemo(() => {
-    let offset = 0;
-    return BOOT_LINES.map((line) => {
-      const start = offset;
-      offset += line.text.length + 1;
+    return BOOT_LINES.map((line, index) => {
+      const start = index === 0 ? 0 : lineStops[index - 1];
       const visible = Math.max(0, Math.min(line.text.length, Math.floor(charsTyped - start)));
       return {
         ...line,
@@ -130,7 +123,7 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
         complete: visible >= line.text.length,
       };
     });
-  }, [charsTyped]);
+  }, [charsTyped, lineStops]);
 
   const progress = useMemo(
     () => (phase === 'boot' ? Math.min(96, Math.round((charsTyped / TOTAL_CHARS) * 96)) : 100),

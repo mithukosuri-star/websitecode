@@ -16,6 +16,7 @@ import { errorMessage, supabase } from '../admin/lib/supabase';
 import { parseGoogleFormInput } from '../lib/googleForms';
 import type { PublicEventItem } from '../lib/publicEvents';
 import { EASE_OUT_EXPO } from '../lib/utils';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 const DEPARTMENTS = ['CSE', 'IT', 'ECE', 'EE', 'ME', 'CE', 'AIML', 'CSBS', 'BCA', 'MCA', 'Other'];
 const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Alumni / Other'];
@@ -50,6 +51,7 @@ export function EventGoogleFormModal({
   );
   const iframeLoaded = Boolean(formInfo.embedUrl && loadedUrl === formInfo.embedUrl);
 
+  const dialogRef = useDialogFocus(Boolean(event));
   useLockBodyAndEscape(Boolean(event), onClose);
 
   return (
@@ -65,6 +67,8 @@ export function EventGoogleFormModal({
           />
 
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={`Registration form for ${event.title}`}
@@ -222,6 +226,7 @@ export function EventBuiltInRegistrationModal({
   const [error, setError] = useState<string | null>(null);
   const [submittedForId, setSubmittedForId] = useState<string | null>(null);
 
+  const dialogRef = useDialogFocus(Boolean(event));
   useLockBodyAndEscape(Boolean(event), onClose);
 
   const succeeded = Boolean(event && submittedForId === event.id);
@@ -286,6 +291,8 @@ export function EventBuiltInRegistrationModal({
           />
 
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={`Register for ${event.title}`}

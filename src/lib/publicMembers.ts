@@ -118,7 +118,7 @@ function buildFallbackMembers(): PublicConstellationNode[] {
 const FALLBACK_NODES = buildFallbackMembers();
 
 function mapLiveMembers(rows: Member[]): PublicConstellationNode[] {
-  if (rows.length === 0) return FALLBACK_NODES;
+  if (rows.length === 0) return [];
 
   const fallbackByKey = new Map(FALLBACK_NODES.map((n) => [n.id, n]));
   const fallbackByName = new Map(FALLBACK_NODES.map((n) => [n.name.toLowerCase(), n]));
@@ -228,17 +228,19 @@ export interface PublicMembersState {
   coreMembers: PublicConstellationNode[];
   divisions: PublicConstellationNode[];
   loading: boolean;
+  error: string | null;
   reload: () => Promise<void>;
 }
 
 export function usePublicMembers(): PublicMembersState {
   const [rows, setRows] = useState<Member[]>([]);
+  const [error, setError] = useState<string | null>(isSupabaseConfigured ? null : 'Team roster is not configured.');
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
 
   const load = useCallback(async () => {
     if (!isSupabaseConfigured) return;
     const { data, error } = await supabase
-      .from('members')
+      .from('public_members')
       .select('*')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
@@ -246,6 +248,10 @@ export function usePublicMembers(): PublicMembersState {
 
     if (!error && Array.isArray(data)) {
       setRows(data as Member[]);
+      setError(null);
+    } else {
+      setRows([]);
+      setError(error?.message ?? 'Could not load members.');
     }
     setLoading(false);
   }, []);
@@ -303,6 +309,7 @@ export function usePublicMembers(): PublicMembersState {
     coreMembers,
     divisions,
     loading,
+    error,
     reload: load,
   };
 }

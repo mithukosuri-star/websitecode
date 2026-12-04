@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -38,14 +39,17 @@ export function ClubTerminal({ onFocusChange }: { onFocusChange?: (focused: bool
 
   const commandNames = useMemo(() => allCommandNames(), []);
 
-  if (inView && !bootedRef.current) {
+  useEffect(() => {
+    if (!inView || bootedRef.current) return;
     bootedRef.current = true;
-    WELCOME_LINES.forEach((line, idx) => {
-      window.setTimeout(() => {
-        setLines((prev) => [...prev, line]);
-      }, 140 + idx * 170);
-    });
-  }
+    const timers = WELCOME_LINES.map((line, idx) => window.setTimeout(() => {
+      setLines((prev) => [...prev, line]);
+    }, 140 + idx * 170));
+    return () => {
+      timers.forEach(window.clearTimeout);
+      bootedRef.current = false;
+    };
+  }, [inView]);
 
   // Drain queued output lines with a light typewriter cadence.
   useLayoutEffect(() => {

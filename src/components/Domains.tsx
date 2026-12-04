@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, useScroll } from 'framer-motion';
+import { motion, useMotionValueEvent, useScroll } from 'framer-motion';
 import { DOMAINS } from '../data/clubData';
 import { useWebGLAvailable, usePrefersReducedMotion } from '../lib/utils';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
@@ -17,7 +17,7 @@ export function Domains() {
     offset: ['start 0.45', 'end 0.65'],
   });
 
-  scrollYProgress.on('change', (v) => {
+  useMotionValueEvent(scrollYProgress, 'change', (v) => {
     if (Date.now() < lockUntil) return;
     const idx = Math.min(DOMAINS.length - 1, Math.max(0, Math.floor(v * DOMAINS.length)));
     setActive(DOMAINS[idx]);
@@ -37,7 +37,6 @@ export function Domains() {
     };
     window.addEventListener('coders:select-domain', onSelect);
     return () => window.removeEventListener('coders:select-domain', onSelect);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

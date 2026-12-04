@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -15,11 +15,17 @@ import { statusTone } from '../lib/status';
 import { supabase, errorMessage } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { formatDateTime } from '../lib/useCollection';
-import type { ClubEvent, ContactMessage, Project, Registration } from '../lib/types';
+import type { ClubEvent, ContactMessage, Registration } from '../lib/types';
 import { Badge, EmptyState, LoadingRows, PageHeader } from '../components/ui';
 
 interface Snapshot {
-  projects: Project[];
+  projectCount: number;
+  liveProjectCount: number;
+  eventCount: number;
+  upcomingCount: number;
+  registrationCount: number;
+  pendingCount: number;
+  unreadCount: number;
   events: ClubEvent[];
   registrations: Registration[];
   members: { count: number };
@@ -28,7 +34,8 @@ interface Snapshot {
 }
 
 const EMPTY_SNAPSHOT: Snapshot = {
-  projects: [],
+  projectCount: 0, liveProjectCount: 0, eventCount: 0, upcomingCount: 0,
+  registrationCount: 0, pendingCount: 0, unreadCount: 0,
   events: [],
   registrations: [],
   members: { count: 0 },
@@ -40,15 +47,21 @@ export function OverviewPage() {
   const { user } = useAuth();
   const [data, setData] = useState<Snapshot>(EMPTY_SNAPSHOT);
   const [loading, setLoading] = useState(true);
-  const [now, setNow] = useState(() => new Date().getTime());
 
   useEffect(() => {
     let cancelled = false;
 
     async function load() {
-      const [projects, events, registrations, members, messages] = await Promise.all([
-        supabase.from('projects').select('*').order('updated_at', { ascending: false }).limit(5),
-        supabase.from('events').select('*').order('starts_at', { ascending: false }).limit(5),
+      const now = new Date().toISOString();
+      const [projects, liveProjects, eventCount, upcomingCount, regCount, pendingCount, unreadCount, events, registrations, members, messages] = await Promise.all([
+        supabase.from('projects').select('id', { count: 'exact', head: true }),
+        supabase.from('projects').select('id', { count: 'exact', head: true }).eq('status', 'Live'),
+        supabase.from('events').select('id', { count: 'exact', head: true }),
+        supabase.from('events').select('id', { count: 'exact', head: true }).gte('starts_at', now),
+        supabase.from('event_registrations').select('id', { count: 'exact', head: true }),
+        supabase.from('event_registrations').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+        supabase.from('contact_messages').select('id', { count: 'exact', head: true }).eq('status', 'new'),
+        supabase.from('events').select('*').gte('starts_at', now).order('starts_at', { ascending: true }).limit(5),
         supabase
           .from('event_registrations')
           .select('*, events(title)')
@@ -63,12 +76,17 @@ export function OverviewPage() {
       ]);
 
       if (cancelled) return;
-      setNow(new Date().getTime());
       const firstError =
-        projects.error || events.error || registrations.error || members.error || messages.error;
+        projects.error || liveProjects.error || eventCount.error || upcomingCount.error || regCount.error || pendingCount.error || unreadCount.error || events.error || registrations.error || members.error || messages.error;
 
       setData({
-        projects: (projects.data ?? []) as Project[],
+        projectCount: projects.count ?? 0,
+        liveProjectCount: liveProjects.count ?? 0,
+        eventCount: eventCount.count ?? 0,
+        upcomingCount: upcomingCount.count ?? 0,
+        registrationCount: regCount.count ?? 0,
+        pendingCount: pendingCount.count ?? 0,
+        unreadCount: unreadCount.count ?? 0,
         events: (events.data ?? []) as ClubEvent[],
         registrations: (registrations.data ?? []) as unknown as Registration[],
         members: { count: members.count ?? 0 },
@@ -84,19 +102,12 @@ export function OverviewPage() {
     };
   }, []);
 
-  const upcoming = useMemo(() => {
-    return data.events
-      .filter((event) => event.starts_at && new Date(event.starts_at).getTime() >= now)
-      .sort((a, b) => new Date(a.starts_at!).getTime() - new Date(b.starts_at!).getTime());
-  }, [data.events, now]);
-
-  const unread = data.messages.filter((m) => m.status === 'new').length;
-  const pendingRegs = data.registrations.filter((r) => r.status === 'pending').length;
+  const upcoming = data.events;
 
   const stats = [
     {
       label: 'Projects',
-      value: data.projects.length ? data.projects.length : 0,
+      value: data.projectCount,
       helper: 'in the public inventory',
       icon: SquareTerminal,
       to: '/admin/projects',
@@ -104,23 +115,23 @@ export function OverviewPage() {
     },
     {
       label: 'Upcoming events',
-      value: upcoming.length,
-      helper: `${data.events.length} total`,
+      value: data.upcomingCount,
+      helper: `${data.eventCount} total`,
       icon: CalendarDays,
       to: '/admin/events',
       tone: 'text-[#9db4ff]',
     },
     {
       label: 'Registrations',
-      value: data.registrations.length,
-      helper: `${pendingRegs} awaiting review`,
+      value: data.registrationCount,
+      helper: `${data.pendingCount} awaiting review`,
       icon: Users,
       to: '/admin/registrations',
       tone: 'text-[#7ce8b4]',
     },
     {
       label: 'Unread messages',
-      value: unread,
+      value: data.unreadCount,
       helper: `${data.messages.length} recent`,
       icon: Mail,
       to: '/admin/messages',
@@ -324,7 +335,7 @@ export function OverviewPage() {
           <SquareTerminal className="size-4 text-violet-soft" />
           <div>
             <p className="text-[12px] font-medium text-white">
-              {loading ? '—' : data.projects.filter((p) => p.status === 'Live').length} live projects
+              {loading ? '—' : data.liveProjectCount} live projects
             </p>
             <p className="text-[10.5px] text-white/35">published and running</p>
           </div>

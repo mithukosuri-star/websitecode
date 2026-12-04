@@ -5,6 +5,7 @@ import { CLUB } from '../data/clubData';
 import { errorMessage, isSupabaseConfigured, supabase } from '../admin/lib/supabase';
 import { JOIN_MODAL_EVENT, type OpenJoinModalPayload } from '../lib/joinModal';
 import { EASE_OUT_EXPO } from '../lib/utils';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 const DEPARTMENTS = ['CSE', 'IT', 'ECE', 'EE', 'ME', 'CE', 'AIML', 'CSBS', 'BCA', 'MCA', 'Other'];
 const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
@@ -20,6 +21,7 @@ const DOMAIN_CHOICES = [
 
 export function JoinClubModal() {
   const [open, setOpen] = useState(false);
+  const dialogRef = useDialogFocus(open);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -122,6 +124,8 @@ export function JoinClubModal() {
           />
 
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label="Join Coders' Club BBIT"

@@ -46,7 +46,6 @@ function App() {
 
   return (
     <div
-      onContextMenu={(e) => e.preventDefault()}
       className="noise relative min-h-screen bg-ink text-white"
     >
       <GitHubSky variant="background" starCount={300} seed={42} />
