@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { EVENTS } from '../data/clubData';
 import { isSupabaseConfigured, mediaUrl, supabase } from '../admin/lib/supabase';
 import type { ClubEvent } from '../admin/lib/types';
 import { parseGoogleFormInput } from './googleForms';
 
 export interface PublicEventItem {
   id: string;
-  source: 'live' | 'archive';
+  source: 'live';
   kind: string;
   mode: string;
   title: string;
@@ -63,24 +62,11 @@ function mapClubEvent(row: ClubEvent): PublicEventItem {
   };
 }
 
-const ARCHIVE_FALLBACK: PublicEventItem[] = EVENTS.map((ev) => ({
-  id: ev.id,
-  source: 'archive',
-  kind: ev.kind,
-  mode: ev.mode,
-  title: ev.title,
-  description: ev.description,
-  date: ev.date,
-  time: ev.time,
-  startsAt: null,
-  endsAt: null,
-  location: ev.location,
-  posterUrl: null,
-  capacity: null,
-  registrationOpen: false,
-  googleFormUrl: null,
-  extras: ev.extras ?? [],
-}));
+let latestPublicEventsSnapshot: PublicEventItem[] = [];
+
+export function getLatestPublicEvents(): PublicEventItem[] {
+  return latestPublicEventsSnapshot;
+}
 
 export interface PublicEventsState {
   events: PublicEventItem[];
@@ -124,10 +110,11 @@ export function usePublicEvents(): PublicEventsState {
   }, [load]);
 
   const events = useMemo(() => {
+    // Only display events actually created/managed in the Admin console (`public.events`).
     const mappedLive = liveRows.map(mapClubEvent);
 
-    // Sort live events so open events appear first (upcoming soonest first, then newest),
-    // followed by closed live events (newest first).
+    // Sort so open events appear first (upcoming soonest first, then newest),
+    // followed by closed events (newest first).
     mappedLive.sort((a, b) => {
       if (a.registrationOpen !== b.registrationOpen) {
         return a.registrationOpen ? -1 : 1;
@@ -144,16 +131,15 @@ export function usePublicEvents(): PublicEventsState {
       return (bTime ?? 0) - (aTime ?? 0);
     });
 
-    const liveTitles = new Set(mappedLive.map((ev) => ev.title.trim().toLowerCase()));
-    const dedupedArchive = ARCHIVE_FALLBACK.filter(
-      (ev) => !liveTitles.has(ev.title.trim().toLowerCase())
-    );
-
-    return [...mappedLive, ...dedupedArchive];
+    return mappedLive;
   }, [liveRows, now]);
 
+  useEffect(() => {
+    latestPublicEventsSnapshot = events;
+  }, [events]);
+
   const activeEvents = useMemo(
-    () => events.filter((ev) => ev.source === 'live' && ev.registrationOpen),
+    () => events.filter((ev) => ev.registrationOpen),
     [events]
   );
 

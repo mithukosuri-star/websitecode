@@ -2,8 +2,6 @@ import {
   CLUB,
   DOMAINS,
   CORE_ACTIVITIES,
-  EVENTS,
-  EVENTS_META,
   HALL_OF_FAME,
   PROJECTS,
   PROJECT_INVENTORY,
@@ -12,6 +10,7 @@ import {
   FACULTY_MENTORS,
   ABOUT_STORY,
 } from '../../data/clubData';
+import { getLatestPublicEvents } from '../../lib/publicEvents';
 import type { LineSegment, LineTone, TerminalLineData } from './TerminalLine';
 
 export interface ShellCommand {
@@ -132,24 +131,39 @@ export const COMMANDS: ShellCommand[] = [
     name: 'events',
     aliases: ['event', 'hackathons', 'sessions'],
     summary: 'Sessions, classes and seminars',
-    run: () => ({
-      rows: [
-        heading('event registry'),
-        blank(),
-        kv('upcoming', `${EVENTS_META.active} active · ${EVENTS_META.queued} queued · next event TBA`, 'terminal'),
-        blank(),
-        ...EVENTS.flatMap((e, idx) => [
-          kv(`0${idx + 1} · ${e.date}`, e.title, 'white'),
-          indented(`${e.kind} · ${e.time} · ${e.location}`, 'muted'),
+    run: () => {
+      const liveEvents = getLatestPublicEvents();
+      const openCount = liveEvents.filter((e) => e.registrationOpen).length;
+      return {
+        rows: [
+          heading('event registry'),
           blank(),
-        ]),
-        heading('hall of fame'),
-        blank(),
-        ...HALL_OF_FAME.map((h) => kv(`${h.rank} · ${h.year}`, h.title, 'soft')),
-        blank(),
-        plain(`  Full registry: ${CLUB.eventsUrl}`, 'muted'),
-      ],
-    }),
+          kv(
+            'status',
+            liveEvents.length === 0
+              ? '0 active · no sessions currently published'
+              : `${openCount} open · ${liveEvents.length} total session${liveEvents.length === 1 ? '' : 's'}`,
+            'terminal'
+          ),
+          blank(),
+          ...(liveEvents.length === 0
+            ? [plain('  No events scheduled yet. Check back soon!', 'muted'), blank()]
+            : liveEvents.flatMap((e, idx) => [
+                kv(`${String(idx + 1).padStart(2, '0')} · ${e.date}`, e.title, 'white'),
+                indented(
+                  `${e.kind} · ${e.time} · ${e.location}${e.registrationOpen ? ' · [OPEN]' : ''}`,
+                  'muted'
+                ),
+                blank(),
+              ])),
+          heading('hall of fame'),
+          blank(),
+          ...HALL_OF_FAME.map((h) => kv(`${h.rank} · ${h.year}`, h.title, 'soft')),
+          blank(),
+          plain(`  Full registry: ${CLUB.eventsUrl}`, 'muted'),
+        ],
+      };
+    },
   },
   {
     name: 'members',

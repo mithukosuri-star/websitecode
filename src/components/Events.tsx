@@ -11,7 +11,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { CLUB, EVENTS_META, HALL_OF_FAME } from '../data/clubData';
+import { CLUB, HALL_OF_FAME } from '../data/clubData';
 import { parseGoogleFormInput } from '../lib/googleForms';
 import {
   usePublicEvents,
@@ -104,7 +104,7 @@ function EventRegistrationActions({
 
 export function Events({ eventsState }: { eventsState?: PublicEventsState }) {
   const internalState = usePublicEvents();
-  const { events, activeEvents, archiveCount } = eventsState ?? internalState;
+  const { events, activeEvents, archiveCount, loading } = eventsState ?? internalState;
 
   const reduced = usePrefersReducedMotion();
   const sectionRef = useRef<HTMLDivElement | null>(null);
@@ -211,7 +211,9 @@ export function Events({ eventsState }: { eventsState?: PublicEventsState }) {
   const headerNote =
     activeEvents.length > 0
       ? `${activeEvents.length} organized ${activeEvents.length === 1 ? 'session is' : 'sessions are'} currently open for registration — fill out the form below to confirm your spot.`
-      : `${EVENTS_META.note} Join us at our next gathering — register early to secure your spot.`;
+      : events.length > 0
+        ? 'Browse past club sessions below — new workshops and gatherings open for registration here as soon as they are scheduled.'
+        : 'Upcoming sessions, weekly classes, and hackathons will appear here once published by the club team.';
 
   return (
     <section id="events" className="relative border-b border-white/6 py-24 sm:py-32 lg:py-40">
@@ -253,19 +255,43 @@ export function Events({ eventsState }: { eventsState?: PublicEventsState }) {
         </Reveal>
 
         {/* Interactive kind filter */}
-        <Reveal delay={0.25} className="mt-8">
-          <FluidTabs
-            ariaLabel="Filter events by kind"
-            tabs={kindTabs.map((k) => ({
-              id: k,
-              label: k,
-              count: k === 'All' ? events.length : events.filter((e) => e.kind === k).length,
-            }))}
-            activeId={activeFilter}
-            onChange={(id) => setKindFilter(id)}
-          />
-        </Reveal>
+        {events.length > 0 && (
+          <Reveal delay={0.25} className="mt-8">
+            <FluidTabs
+              ariaLabel="Filter events by kind"
+              tabs={kindTabs.map((k) => ({
+                id: k,
+                label: k,
+                count: k === 'All' ? events.length : events.filter((e) => e.kind === k).length,
+              }))}
+              activeId={activeFilter}
+              onChange={(id) => setKindFilter(id)}
+            />
+          </Reveal>
+        )}
 
+        {loading && events.length === 0 ? (
+          <div ref={sectionRef} className="mt-14 rounded-3xl border border-white/8 bg-ink-2/60 p-10 text-center lg:mt-20">
+            <p className="font-mono-tech text-xs tracking-[0.22em] text-white/45 uppercase">
+              Loading club sessions…
+            </p>
+          </div>
+        ) : events.length === 0 ? (
+          <div
+            ref={sectionRef}
+            className="mt-14 rounded-3xl border border-dashed border-white/12 bg-ink-2/60 p-10 text-center sm:p-14 lg:mt-20"
+          >
+            <div className="mx-auto flex size-12 items-center justify-center rounded-2xl border border-violet/25 bg-violet/10">
+              <Calendar className="h-5 w-5 text-violet-soft" />
+            </div>
+            <h3 className="mt-5 font-display text-2xl font-semibold tracking-tight text-white">
+              No sessions scheduled right now
+            </h3>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-mist">
+              Workshops, weekly coding classes, seminars, and hackathons added by the club admins appear here automatically.
+            </p>
+          </div>
+        ) : (
         <div ref={sectionRef} className="mt-14 grid gap-10 lg:mt-20 lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-4">
             {currentEvent && (
@@ -535,6 +561,7 @@ export function Events({ eventsState }: { eventsState?: PublicEventsState }) {
             </div>
           </div>
         </div>
+        )}
 
         <div className="mt-24 lg:mt-32">
           <Reveal className="flex flex-wrap items-end justify-between gap-6">
