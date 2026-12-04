@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import {
   assertPublicEnvIsSafe,
   securityHeaders,
+  stripPlatformPublicEnv,
   stripPreviewTelemetryPlugin,
 } from './scripts/securityConfig.mjs'
 
@@ -20,6 +21,8 @@ export default defineConfig(async ({ mode, command }) => {
   const fileEnv = loadEnv(mode, process.cwd(), '');
   assertPublicEnvIsSafe(process.env, 'process.env');
   assertPublicEnvIsSafe(fileEnv, `.env (${mode})`);
+  // Prevent Vercel's injected VITE_VERCEL_* system vars from entering import.meta.env.
+  stripPlatformPublicEnv(process.env);
 
   const plugins: NonNullable<UserConfig['plugins']> = [
     react(),

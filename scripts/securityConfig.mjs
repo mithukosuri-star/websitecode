@@ -12,6 +12,34 @@ export const ALLOWED_PUBLIC_ENV_KEYS = new Set([
 const SECRET_ENV_NAME =
   /(SERVICE_ROLE|SECRET|PRIVATE_KEY|PASSWORD|DATABASE_URL|DB_PASSWORD|API_SECRET|ACCESS_TOKEN)/i;
 
+// Vercel injects reserved `*_VERCEL_*` system vars into `process.env` during
+// builds (e.g. NEXT_PUBLIC_VERCEL_OBSERVABILITY_CLIENT_CONFIG and
+// VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG). Custom project env vars cannot use
+// the reserved `VERCEL_` namespace. They are NOT user `.env` config, and must
+// never be inlined into our Vite bundle either.
+const VERCEL_SYSTEM_PUBLIC_ENV = /^(?:VITE_|NEXT_PUBLIC_|REACT_APP_|PUBLIC_)VERCEL_[A-Z0-9_]+$/;
+
+function isVercelSystemEnv(name, env) {
+  return env.VERCEL === '1' && VERCEL_SYSTEM_PUBLIC_ENV.test(name);
+}
+
+/**
+ * Remove Vercel-injected `VITE_VERCEL_*` vars from `process.env` (mutates in
+ * place) BEFORE Vite resolves `import.meta.env`, so platform telemetry config
+ * is never exposed to client code. Call only after assertPublicEnvIsSafe().
+ */
+export function stripPlatformPublicEnv(env) {
+  if (env.VERCEL !== '1') return [];
+  const removed = [];
+  for (const name of Object.keys(env)) {
+    if (name.startsWith('VITE_VERCEL_') && VERCEL_SYSTEM_PUBLIC_ENV.test(name)) {
+      delete env[name];
+      removed.push(name);
+    }
+  }
+  return removed;
+}
+
 /** Decode a JWT payload without verifying signature (format/role inspection only). */
 export function decodeJwtPayload(token) {
   const parts = String(token).split('.');
@@ -45,9 +73,6 @@ export function assertPublicEnvIsSafe(env, sourceLabel = 'environment') {
     const value = String(rawValue ?? '').trim();
     if (!value) continue;
 
-    if (name.startsWith('NEXT_PUBLIC_')) {
-      problems.push(`${name}: NEXT_PUBLIC_ variables are not supported; use VITE_ only for public values`);
-    }
     if (SECRET_ENV_NAME.test(name)) {
       problems.push(`${name}: secret-like variable name must never use a public prefix`);
     }
@@ -56,6 +81,14 @@ export function assertPublicEnvIsSafe(env, sourceLabel = 'environment') {
       if (reason) problems.push(`${name}: contains ${reason}`);
     } else if (/^sb_secret_[A-Za-z0-9_-]+/.test(value)) {
       problems.push(`${name}: contains an sb_secret_ token`);
+    }
+
+    if (!isVercelSystemEnv(name, env)) {
+      if (name.startsWith('NEXT_PUBLIC_')) {
+        problems.push(`${name}: NEXT_PUBLIC_ variables are not supported; use VITE_ only for public values`);
+      } else if (!ALLOWED_PUBLIC_ENV_KEYS.has(name)) {
+        problems.push(`${name}: not in ALLOWED_PUBLIC_ENV_KEYS`);
+      }
     }
   }
   if (problems.length > 0) {

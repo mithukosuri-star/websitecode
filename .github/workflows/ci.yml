@@ -19,9 +19,26 @@ jobs:
       - name: Verify build refuses secrets in public env prefixes
         shell: bash
         run: |
-          if VITE_SUPABASE_SERVICE_ROLE_KEY="sb_secret_CI_negative_test_0123456789" npx vite build --logLevel error > /tmp/secret-build.log 2>&1; then
+          if VITE_SUPABASE_SERVICE_ROLE_KEY="sb_secret_CI_negative_test_0123456789" ./node_modules/.bin/vite build --logLevel error > /tmp/secret-build.log 2>&1; then
             echo "Build unexpectedly succeeded with a secret VITE_ variable!"
             exit 1
           fi
           grep -q "Refusing to build" /tmp/secret-build.log
+          if VITE_UNAPPROVED_FLAG="1" ./node_modules/.bin/vite build --logLevel error > /tmp/unapproved-build.log 2>&1; then
+            echo "Build unexpectedly succeeded with a non-allowlisted VITE_ variable!"
+            exit 1
+          fi
+          grep -q "not in ALLOWED_PUBLIC_ENV_KEYS" /tmp/unapproved-build.log
+      - name: Verify Vercel system-injected env vars build cleanly without leaking into bundle
+        shell: bash
+        run: |
+          VERCEL=1 \
+            NEXT_PUBLIC_VERCEL_OBSERVABILITY_CLIENT_CONFIG='{"ciProbe":"vercel-observability-must-not-leak"}' \
+            VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG='{"ciProbe":"vercel-observability-must-not-leak"}' \
+            ./node_modules/.bin/vite build --logLevel error
+          if grep -rq "vercel-observability-must-not-leak" dist/; then
+            echo "Vercel system telemetry config leaked into dist/!"
+            exit 1
+          fi
+          npm run verify:bundle
       - run: npm audit --audit-level=high

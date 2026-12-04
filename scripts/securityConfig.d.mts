@@ -7,6 +7,7 @@ export function assertPublicEnvIsSafe(
   env: Record<string, unknown>,
   sourceLabel?: string
 ): void;
+export function stripPlatformPublicEnv(env: Record<string, string | undefined>): string[];
 export function buildCsp(options?: { dev?: boolean }): string;
 export function securityHeaders(options?: { dev?: boolean }): Record<string, string>;
 export function stripPreviewTelemetryPlugin(options: { strip: boolean }): Plugin;
