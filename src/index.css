@@ -26,7 +26,7 @@ html {
 body {
   background-color: #07060b;
   color: #ffffff;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

@@ -34,7 +34,7 @@ function PipelinePanel({ project }: { project: ProjectItem }) {
     <SpotlightCard className="p-6 sm:p-8" glowColor="rgba(43, 92, 250, 0.14)">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="font-mono-tech text-[10.5px] tracking-[0.24em] text-white/45 uppercase">
-          Build pipeline · #{project.id}
+          Build pipeline · #{project.id.length > 10 ? project.id.slice(0, 8) : project.id}
         </span>
         <button
           type="button"
@@ -118,6 +118,134 @@ function sanitizePipeline(value: Project['pipeline']): ProjectItem['pipeline'] {
   }));
 }
 
+function ProjectScrollShowcase({ project }: { project: ProjectItem }) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: stageRef,
+    offset: ['start 0.3', 'end end'],
+  });
+  const smooth = useSpring(scrollYProgress, {
+    stiffness: 150,
+    damping: 28,
+    restDelta: 0.001,
+  });
+
+  const scale = useTransform(smooth, [0, 0.82, 1], [0.46, 1, 1]);
+  const radius = useTransform(smooth, [0, 0.76, 0.84], [28, 8, 0]);
+  const fadeOut = useTransform(smooth, [0, 0.55, 0.8], [0.92, 0.48, 0]);
+  const s1 = useTransform(smooth, [0, 0.85], [1, 2.35]);
+  const s1x = useTransform(smooth, [0, 0.85], ['0%', '-42%']);
+  const s1y = useTransform(smooth, [0, 0.85], ['0%', '-38%']);
+  const s2 = useTransform(smooth, [0, 0.85], [1, 2.7]);
+  const s2x = useTransform(smooth, [0, 0.85], ['0%', '45%']);
+  const s2y = useTransform(smooth, [0, 0.85], ['0%', '-34%']);
+  const s3 = useTransform(smooth, [0, 0.85], [1, 3.05]);
+  const s3x = useTransform(smooth, [0, 0.85], ['0%', '-46%']);
+  const s3y = useTransform(smooth, [0, 0.85], ['0%', '40%']);
+  const s4 = useTransform(smooth, [0, 0.85], [1, 3.35]);
+  const s4x = useTransform(smooth, [0, 0.85], ['0%', '44%']);
+  const s4y = useTransform(smooth, [0, 0.85], ['0%', '42%']);
+  const captionOpacity = useTransform(smooth, [0.46, 0.8], [0, 1]);
+  const captionY = useTransform(smooth, [0.46, 0.8], [22, 0]);
+  const shortId = project.id.length > 10 ? project.id.slice(0, 8) : project.id;
+
+  return (
+    <div ref={stageRef} className="relative mt-14 h-[250vh] w-full">
+      <div className="sticky top-0 flex h-screen w-full items-center justify-center overflow-hidden bg-ink">
+        <div aria-hidden="true" className="bg-grid-lines pointer-events-none absolute inset-0 opacity-35" />
+
+        <motion.div
+          aria-hidden="true"
+          style={{ scale: s1, x: s1x, y: s1y, opacity: fadeOut, willChange: 'transform, opacity' }}
+          className="pointer-events-none absolute top-[12%] left-[7%] h-[24%] w-[23%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
+        >
+          <img src="/images/parallax-3d.jpg" alt="" className="h-full w-full object-cover opacity-80" />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
+          <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-violet-soft uppercase">
+            OpenGL Mesh Buffer
+          </span>
+        </motion.div>
+
+        <motion.div
+          aria-hidden="true"
+          style={{ scale: s2, x: s2x, y: s2y, opacity: fadeOut, willChange: 'transform, opacity' }}
+          className="pointer-events-none absolute top-[13%] right-[7%] h-[23%] w-[23%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
+        >
+          <img src="/images/parallax-code.jpg" alt="" className="h-full w-full object-cover opacity-80" />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
+          <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-terminal uppercase">
+            Python 100% · Binary .mef
+          </span>
+        </motion.div>
+
+        <motion.div
+          aria-hidden="true"
+          style={{ scale: s3, x: s3x, y: s3y, opacity: fadeOut, willChange: 'transform, opacity' }}
+          className="pointer-events-none absolute bottom-[10%] left-[8%] flex h-[22%] w-[23%] flex-col justify-between rounded-2xl border border-violet/25 bg-ink/95 p-4"
+        >
+          <span className="font-mono-tech text-[9.5px] tracking-[0.22em] text-violet-soft uppercase">Pipeline Spec</span>
+          <div className="font-display text-lg font-semibold text-white">Import / Export 3D Pipeline</div>
+          <span className="font-mono-tech text-[9px] tracking-[0.18em] text-white/45 uppercase">
+            IGI 2: Covert Strike Format
+          </span>
+        </motion.div>
+
+        <motion.div
+          aria-hidden="true"
+          style={{ scale: s4, x: s4x, y: s4y, opacity: fadeOut, willChange: 'transform, opacity' }}
+          className="pointer-events-none absolute right-[8%] bottom-[10%] h-[23%] w-[22%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
+        >
+          <img src="/images/parallax-uiux.png" alt="" className="h-full w-full object-cover opacity-80" />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
+          <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-white/80 uppercase">
+            3D Viewport Inspector
+          </span>
+        </motion.div>
+
+        {/* Central featured build — expands smoothly to fill 100vw × 100vh */}
+        <motion.div
+          style={{ scale, borderRadius: radius, willChange: 'transform, border-radius' }}
+          className="relative h-full w-full overflow-hidden border border-white/12 shadow-[0_30px_90px_rgba(0,0,0,0.75)]"
+        >
+          <img
+            src={project.image}
+            alt={`Illustration for ${project.title}`}
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/30 to-ink/25" />
+
+          <div className="absolute top-24 left-6 flex items-center gap-2 sm:left-12">
+            <span className="rounded-full border border-white/15 bg-ink/75 px-3.5 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-white/85 uppercase backdrop-blur-md">
+              #{shortId}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-violet/40 bg-violet/15 px-3.5 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-violet-soft uppercase backdrop-blur-md">
+              <CheckCircle2 className="h-3 w-3" />
+              {project.status}
+            </span>
+          </div>
+
+          <motion.div
+            style={{ opacity: captionOpacity, y: captionY }}
+            className="absolute right-6 bottom-8 left-6 mx-auto flex max-w-[1440px] flex-wrap items-end justify-between gap-4 sm:right-12 sm:bottom-12 sm:left-12"
+          >
+            <div>
+              <div className="font-mono-tech text-[10.5px] tracking-[0.24em] text-violet-soft uppercase">
+                {project.year} · {project.domain}
+              </div>
+              <div className="mt-1 font-display text-3xl font-semibold tracking-tight text-white sm:text-5xl lg:text-6xl">
+                {project.title}
+              </div>
+            </div>
+            <span className="rounded-full border border-white/15 bg-ink/80 px-4 py-2 font-mono-tech text-[10px] tracking-[0.22em] text-white/75 uppercase backdrop-blur-md">
+              Scroll for architecture & source ↓
+            </span>
+          </motion.div>
+        </motion.div>
+      </div>
+    </div>
+  );
+}
+
 export function Projects() {
   const reduced = usePrefersReducedMotion();
   const isMobile = useIsMobile(768);
@@ -159,27 +287,6 @@ export function Projects() {
     pipeline: sanitizePipeline(row.pipeline),
   } : null;
 
-  const sectionRef = useRef<HTMLDivElement | null>(null);
-  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start start', 'end end'] });
-  const smooth = useSpring(scrollYProgress, { stiffness: 150, damping: 28, restDelta: 0.001 });
-
-  const scale = useTransform(smooth, [0, 1], [0.54, 1]);
-  const fadeOut = useTransform(smooth, [0, 0.62, 0.92], [0.92, 0.55, 0]);
-  const s1 = useTransform(smooth, [0, 1], [1, 2.25]);
-  const s1x = useTransform(smooth, [0, 1], ['0%', '-38%']);
-  const s1y = useTransform(smooth, [0, 1], ['0%', '-34%']);
-  const s2 = useTransform(smooth, [0, 1], [1, 2.65]);
-  const s2x = useTransform(smooth, [0, 1], ['0%', '42%']);
-  const s2y = useTransform(smooth, [0, 1], ['0%', '-30%']);
-  const s3 = useTransform(smooth, [0, 1], [1, 3.05]);
-  const s3x = useTransform(smooth, [0, 1], ['0%', '-44%']);
-  const s3y = useTransform(smooth, [0, 1], ['0%', '36%']);
-  const s4 = useTransform(smooth, [0, 1], [1, 3.35]);
-  const s4x = useTransform(smooth, [0, 1], ['0%', '40%']);
-  const s4y = useTransform(smooth, [0, 1], ['0%', '38%']);
-  const captionOpacity = useTransform(smooth, [0.55, 0.95], [0, 1]);
-  const captionY = useTransform(smooth, [0.55, 0.95], [18, 0]);
-
   if (!project) return (
     <section id="projects" className="border-b border-white/6 py-24 sm:py-32">
       <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
@@ -188,6 +295,8 @@ export function Projects() {
       </div>
     </section>
   );
+
+  const shortProjectId = project.id.length > 10 ? project.id.slice(0, 8) : project.id;
 
   return (
     <section id="projects" className="relative border-b border-white/6 py-24 sm:py-32 lg:py-40">
@@ -214,97 +323,13 @@ export function Projects() {
             </p>
           </Reveal>
         </div>
+      </div>
 
-        {allowParallax && (
-          <div ref={sectionRef} className="relative mt-14 h-[195vh]">
-            <div className="sticky top-20 flex h-[78vh] w-full items-center justify-center overflow-hidden rounded-3xl border border-white/10 bg-ink-2">
-              <div aria-hidden="true" className="bg-grid-lines pointer-events-none absolute inset-0 opacity-35" />
-              <motion.div
-                aria-hidden="true"
-                style={{ scale: s1, x: s1x, y: s1y, opacity: fadeOut, willChange: 'transform, opacity' }}
-                className="pointer-events-none absolute top-[8%] left-[7%] h-[25%] w-[24%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
-              >
-                <img src="/images/parallax-3d.jpg" alt="" className="h-full w-full object-cover opacity-80" />
-                <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
-                <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-violet-soft uppercase">
-                  OpenGL Mesh Buffer
-                </span>
-              </motion.div>
-              <motion.div
-                aria-hidden="true"
-                style={{ scale: s2, x: s2x, y: s2y, opacity: fadeOut, willChange: 'transform, opacity' }}
-                className="pointer-events-none absolute top-[10%] right-[7%] h-[24%] w-[24%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
-              >
-                <img src="/images/parallax-code.jpg" alt="" className="h-full w-full object-cover opacity-80" />
-                <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
-                <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-terminal uppercase">
-                  Python 100% · Binary .mef
-                </span>
-              </motion.div>
-              <motion.div
-                aria-hidden="true"
-                style={{ scale: s3, x: s3x, y: s3y, opacity: fadeOut, willChange: 'transform, opacity' }}
-                className="pointer-events-none absolute bottom-[9%] left-[8%] flex h-[23%] w-[24%] flex-col justify-between rounded-2xl border border-violet/25 bg-ink/95 p-4"
-              >
-                <span className="font-mono-tech text-[9.5px] tracking-[0.22em] text-violet-soft uppercase">Pipeline Spec</span>
-                <div className="font-display text-lg font-semibold text-white">Import / Export 3D Pipeline</div>
-                <span className="font-mono-tech text-[9px] tracking-[0.18em] text-white/45 uppercase">
-                  IGI 2: Covert Strike Format
-                </span>
-              </motion.div>
-              <motion.div
-                aria-hidden="true"
-                style={{ scale: s4, x: s4x, y: s4y, opacity: fadeOut, willChange: 'transform, opacity' }}
-                className="pointer-events-none absolute right-[8%] bottom-[10%] h-[24%] w-[23%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
-              >
-                <img src="/images/parallax-uiux.png" alt="" className="h-full w-full object-cover opacity-80" />
-                <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
-                <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-white/80 uppercase">
-                  3D Viewport Inspector
-                </span>
-              </motion.div>
+      {/* Full-bleed sticky scroll-zoom stage so IGI2 MEF Viewer fills the entire screen */}
+      {allowParallax && <ProjectScrollShowcase project={project} />}
 
-              <motion.div
-                style={{ scale, willChange: 'transform' }}
-                className="relative h-full w-full overflow-hidden rounded-3xl border border-white/15"
-              >
-                <img
-                  src={project.image}
-                  alt={`Illustration for ${project.title}`}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-transparent" />
-                <div className="absolute top-6 left-6 flex items-center gap-2">
-                  <span className="rounded-full border border-white/15 bg-ink/75 px-3.5 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-white/85 uppercase backdrop-blur-md">
-                    #{project.id}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-violet/40 bg-violet/15 px-3.5 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-violet-soft uppercase backdrop-blur-md">
-                    <CheckCircle2 className="h-3 w-3" />
-                    {project.status}
-                  </span>
-                </div>
-                <motion.div
-                  style={{ opacity: captionOpacity, y: captionY }}
-                  className="absolute right-6 bottom-6 left-6 flex flex-wrap items-end justify-between gap-4"
-                >
-                  <div>
-                    <div className="font-mono-tech text-[10.5px] tracking-[0.24em] text-violet-soft uppercase">
-                      {project.year} · {project.domain}
-                    </div>
-                    <div className="mt-1 font-display text-3xl font-semibold tracking-tight text-white sm:text-5xl">
-                      {project.title}
-                    </div>
-                  </div>
-                  <span className="rounded-full border border-white/15 bg-ink/80 px-4 py-2 font-mono-tech text-[10px] tracking-[0.22em] text-white/75 uppercase backdrop-blur-md">
-                    Scroll for architecture & source ↓
-                  </span>
-                </motion.div>
-              </motion.div>
-            </div>
-          </div>
-        )}
-
-        <div className={allowParallax ? 'mt-10' : 'mt-12 lg:mt-16'}>
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+        <div className={allowParallax ? 'mt-16 lg:mt-24' : 'mt-12 lg:mt-16'}>
           <Reveal className="grid gap-6 lg:grid-cols-12">
             <div className="overflow-hidden rounded-3xl border border-white/10 bg-ink-2 lg:col-span-7">
               <div className="relative min-h-[280px] overflow-hidden sm:min-h-[380px]">
@@ -316,7 +341,7 @@ export function Projects() {
                 <div className="absolute inset-0 bg-gradient-to-t from-ink-2 via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-transparent lg:to-ink-2" />
                 <div className="absolute top-5 left-5 flex items-center gap-2">
                   <span className="rounded-full border border-white/15 bg-ink/75 px-3 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-white/80 uppercase backdrop-blur-md">
-                    #{project.id}
+                    #{shortProjectId}
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-violet/40 bg-violet/15 px-3 py-1 font-mono-tech text-[10px] tracking-[0.24em] text-violet-soft uppercase backdrop-blur-md">
                     <CheckCircle2 className="h-3 w-3" />
