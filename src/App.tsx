@@ -14,6 +14,7 @@ import { Join } from './components/Join';
 import { TerminalSection } from './components/TerminalSection';
 import { Contact } from './components/Contact';
 import { Footer } from './components/Footer';
+import { GitHubSky } from '@/components/ui/git-hub-sky';
 import { usePublicEvents } from './lib/publicEvents';
 
 function App() {
@@ -44,6 +45,8 @@ function App() {
 
   return (
     <div className="noise relative min-h-screen bg-ink text-white">
+      <GitHubSky variant="background" starCount={300} seed={42} />
+
       {!ready && <Preloader onComplete={() => setReady(true)} />}
 
       <motion.div
@@ -90,7 +93,7 @@ function App() {
         </div>
       </nav>
 
-      <main>
+      <main className="relative z-10">
         <Hero ready={ready} featuredEvent={eventsState.featuredEvent} />
         <About />
         <Domains />

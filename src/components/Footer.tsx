@@ -25,7 +25,7 @@ export function Footer() {
   const hairlineScale = useTransform(smooth, [0.1, 0.85], [0, 1]);
 
   return (
-    <footer ref={containerRef} className="relative overflow-hidden bg-ink pt-20 pb-10 sm:pt-28">
+    <footer ref={containerRef} className="relative z-10 overflow-hidden bg-ink/55 pt-20 pb-10 backdrop-blur-[2px] sm:pt-28">
       <motion.div
         style={allowParallax ? { y: containerY, opacity: containerOpacity, willChange: 'transform, opacity' } : undefined}
         className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12"
