@@ -244,11 +244,23 @@ export function OverviewPage() {
             ) : (
               <div className="divide-y divide-white/5">
                 {upcoming.slice(0, 3).map((event) => (
-                  <div key={event.id} className="px-4 py-2.5">
-                    <p className="line-clamp-1 text-[12px] font-medium text-white">{event.title}</p>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-white/35">
-                      <Clock className="size-2.5" /> {formatDateTime(event.starts_at)}
-                    </p>
+                  <div key={event.id} className="flex items-center justify-between gap-2 px-4 py-2.5">
+                    <div className="min-w-0">
+                      <p className="line-clamp-1 text-[12px] font-medium text-white">{event.title}</p>
+                      <p className="mt-0.5 flex items-center gap-1.5 text-[10.5px] text-white/35">
+                        <Clock className="size-2.5" /> {formatDateTime(event.starts_at)}
+                      </p>
+                    </div>
+                    {event.google_form_url && (
+                      <a
+                        href={event.google_form_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="shrink-0"
+                      >
+                        <Badge tone="green">Form ↗</Badge>
+                      </a>
+                    )}
                   </div>
                 ))}
               </div>

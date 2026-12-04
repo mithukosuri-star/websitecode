@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Download, Search, Trash2, Users } from 'lucide-react';
+import { Download, ExternalLink, FileSpreadsheet, Search, Trash2, Users } from 'lucide-react';
 import { statusTone } from '../lib/status';
 import { supabase, errorMessage } from '../lib/supabase';
 import { useToasts } from '../lib/hooks';
 import { useCollection, matchesQuery, formatDateTime } from '../lib/useCollection';
+import { parseGoogleFormInput } from '../../lib/googleForms';
 import {
   REGISTRATION_STATUSES,
   type ClubEvent,
@@ -64,6 +65,16 @@ export function RegistrationsPage() {
     }
     return base;
   }, [rows]);
+
+  const googleFormEvents = useMemo(
+    () =>
+      events.filter((ev) => {
+        if (eventFilter !== 'all' && ev.id !== eventFilter) return false;
+        const parsed = parseGoogleFormInput(ev.google_form_url);
+        return !parsed.empty && parsed.valid;
+      }),
+    [events, eventFilter]
+  );
 
   async function updateStatus(registration: Registration, next: RegistrationStatus) {
     setBusyId(registration.id);
@@ -157,6 +168,55 @@ export function RegistrationsPage() {
           </div>
         ))}
       </div>
+
+      {googleFormEvents.length > 0 && (
+        <div className="mt-4 rounded-xl border border-[#3ecf8e]/25 bg-[#3ecf8e]/[0.05] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <FileSpreadsheet className="size-4 text-[#7ce8b4]" />
+              <h2 className="font-display text-[13px] font-semibold text-white">
+                Google Form responses ({googleFormEvents.length} event
+                {googleFormEvents.length === 1 ? '' : 's'})
+              </h2>
+            </div>
+            <span className="font-mono-tech text-[9.5px] tracking-[0.14em] text-white/45 uppercase">
+              Collected directly in Google Forms / Sheets
+            </span>
+          </div>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-white/50">
+            Events with an attached Google Form collect visitor submissions straight into your Google
+            Form&apos;s Responses tab and linked Google Sheet.
+          </p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {googleFormEvents.map((ev) => {
+              const info = parseGoogleFormInput(ev.google_form_url);
+              const href = info.adminResponsesUrl ?? ev.google_form_url ?? '#';
+              return (
+                <div
+                  key={ev.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/30 px-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-[12px] font-medium text-white">{ev.title}</p>
+                    <p className="mt-0.5 text-[10.5px] text-white/40">
+                      {ev.kind} · {ev.registration_open ? 'Accepting responses' : 'Closed'}
+                    </p>
+                  </div>
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#3ecf8e]/35 bg-[#3ecf8e]/12 px-2.5 py-1.5 font-mono-tech text-[10px] tracking-[0.12em] text-[#7ce8b4] uppercase transition-colors hover:bg-[#3ecf8e]/20 hover:text-white"
+                  >
+                    <span>Open responses</span>
+                    <ExternalLink className="size-3" />
+                  </a>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 mb-4 flex flex-col gap-2 lg:flex-row lg:items-center">
         <div className="relative flex-1">

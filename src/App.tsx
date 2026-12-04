@@ -14,10 +14,12 @@ import { Join } from './components/Join';
 import { TerminalSection } from './components/TerminalSection';
 import { Contact } from './components/Contact';
 import { Footer } from './components/Footer';
+import { usePublicEvents } from './lib/publicEvents';
 
 function App() {
   const [ready, setReady] = useState(false);
   const [active, setActive] = useState<string>('home');
+  const eventsState = usePublicEvents();
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, { stiffness: 140, damping: 26, restDelta: 0.001 });
 
@@ -89,10 +91,10 @@ function App() {
       </nav>
 
       <main>
-        <Hero ready={ready} />
+        <Hero ready={ready} featuredEvent={eventsState.featuredEvent} />
         <About />
         <Domains />
-        <Events />
+        <Events eventsState={eventsState} />
         <Projects />
         <Team />
         <Join />
