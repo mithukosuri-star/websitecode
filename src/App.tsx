@@ -15,6 +15,7 @@ import { TerminalSection } from './components/TerminalSection';
 import { Contact } from './components/Contact';
 import { Footer } from './components/Footer';
 import { JoinClubModal } from './components/JoinClubModal';
+import { InstallAppButton } from './components/InstallAppButton';
 import { GitHubSky } from '@/components/ui/git-hub-sky';
 import { usePublicEvents } from './lib/publicEvents';
 
@@ -60,6 +61,7 @@ function App() {
 
       <Cursor />
       <Navbar active={active} />
+      {ready && <InstallAppButton />}
 
       {/* Desktop section index rail */}
       <nav
