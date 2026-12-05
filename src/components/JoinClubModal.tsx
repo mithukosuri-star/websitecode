@@ -181,8 +181,8 @@ export function JoinClubModal() {
                     Application received!
                   </h3>
                   <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-mist">
-                    Thanks, <span className="text-white">{name.trim()}</span> — our core team has received your membership application and will reach out at{' '}
-                    <span className="text-violet-soft">{email.trim()}</span>.
+                    Thanks, <span className="text-white">{name.trim()}</span> — our core team has received your
+                    membership application and will be in touch soon.
                   </p>
                   <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                     <a
