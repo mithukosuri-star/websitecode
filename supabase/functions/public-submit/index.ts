@@ -1,5 +1,5 @@
 // Supabase Edge Function: public-submit
-// Runtime: Deno (Supabase Edge Runtime). Zero external dependencies.
+// Runtime: Deno (Supabase Edge Runtime). Zero npm dependencies.
 //
 // Layered public-form abuse protection in front of the SQL RPCs:
 //   1. Strict Origin allowlist (production site + local dev + Arena preview hosts).
@@ -9,6 +9,9 @@
 //   4. Optional Cloudflare Turnstile verification when TURNSTILE_SECRET_KEY is set.
 //   5. Forwards using the CALLER'S public `apikey` ONLY — no service-role key is
 //      ever read or used, so SQL RLS/RPC validation remains the source of truth.
+//   6. After a submission is stored, a best-effort alert email goes to the club
+//      inbox (see "Email notifications" below). A mail failure is logged and
+//      never changes the visitor's result — the record is already saved.
 
 declare const Deno: {
   env: { get(name: string): string | undefined };
@@ -198,6 +201,335 @@ function sanitizeUpstreamError(status: number, raw: unknown): { status: number; 
   return { status: 400, message: 'Could not submit right now. Please check your details and try again.' };
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Email notifications
+//
+// Alert the club inbox after a submission is safely stored in Postgres.
+// Configure with Edge Function secrets (Project → Edge Functions → Secrets):
+//
+//   NOTIFY_EMAIL       comma-separated recipients, e.g. "club@gmail.com,lead@gmail.com"
+//   RESEND_API_KEY     https://resend.com/api-keys   (or…)
+//   BREVO_API_KEY      https://app.brevo.com/api-key
+//   NOTIFY_FROM        optional verified sender, e.g. "Coders' Club <alerts@club.dev>"
+//                      Resend default: onboarding@resend.dev (test sender)
+//
+// With no NOTIFY_EMAIL (or no provider key) this whole block is a no-op, so
+// submissions behave exactly as before. Secrets are read server-side only.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const MAIL_TIMEOUT_MS = 8_000;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SITE_URL = 'https://coderclub-bbit.vercel.app';
+
+type MailField = [label: string, value: string];
+
+type OutgoingMail = {
+  subject: string;
+  html: string;
+  text: string;
+  replyTo?: string;
+};
+
+function notifyRecipients(): string[] {
+  return (Deno.env.get('NOTIFY_EMAIL') ?? '')
+    .split(/[,;\s]+/)
+    .map((v) => v.trim().toLowerCase())
+    .filter((v) => EMAIL_RE.test(v))
+    .slice(0, 5);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatStamp(date: Date): string {
+  try {
+    return `${date.toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    })} IST`;
+  } catch {
+    return date.toISOString();
+  }
+}
+
+function formatWhen(value: string | undefined): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return formatStamp(date);
+}
+
+function fieldTable(fields: MailField[]): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${fields
+    .map(([label, value]) => {
+      const text = (value ?? '').trim();
+      const rendered = text
+        ? escapeHtml(text).replace(/\r?\n/g, '<br>')
+        : '<span style="color:#9ca3af">—</span>';
+      return `<tr><td style="padding:9px 18px 9px 0;border-bottom:1px solid #eef0f3;vertical-align:top;font:600 11px/1.6 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;white-space:nowrap">${escapeHtml(
+        label
+      )}</td><td style="padding:9px 0;border-bottom:1px solid #eef0f3;vertical-align:top;font:400 14px/1.65 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827">${rendered}</td></tr>`;
+    })
+    .join('')}</table>`;
+}
+
+function composeMail(input: {
+  badge: string;
+  heading: string;
+  intro: string;
+  fields: MailField[];
+  replyTo?: string;
+}): OutgoingMail {
+  const stamp = formatStamp(new Date());
+  const html = `<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:24px 12px;background:#f4f5f7">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden">
+    <div style="padding:20px 24px;background:#1b0f2e;background-image:linear-gradient(135deg,#1b0f2e,#2d1450)">
+      <p style="margin:0;font:600 11px/1.5 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#c4b5fd">Coders' Club · BBIT</p>
+      <h1 style="margin:6px 0 0;font:600 21px/1.35 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#ffffff">${escapeHtml(
+        input.heading
+      )}</h1>
+      <p style="margin:10px 0 0"><span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#f5f3ff;color:#5b21b6;font:600 11px/1.6 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;letter-spacing:.04em">${escapeHtml(
+        input.badge
+      )}</span></p>
+    </div>
+    <div style="padding:22px 24px">
+      <p style="margin:0 0 18px;font:400 14px/1.65 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#374151">${escapeHtml(
+        input.intro
+      )}</p>
+      ${fieldTable(input.fields)}
+      <p style="margin:20px 0 0;font:400 12px/1.6 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#6b7280">Received ${escapeHtml(
+        stamp
+      )} · automated alert from ${SITE_URL}</p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const text = [
+    "Coders' Club · BBIT",
+    input.heading,
+    '',
+    input.intro,
+    '',
+    ...input.fields.map(([label, value]) => `${label}: ${(value ?? '').trim() || '—'}`),
+    '',
+    `Received ${stamp} · automated alert from ${SITE_URL}`,
+  ].join('\n');
+
+  return {
+    subject: `[Coders' Club] ${input.heading}`,
+    html,
+    text,
+    ...(input.replyTo && EMAIL_RE.test(input.replyTo) ? { replyTo: input.replyTo } : {}),
+  };
+}
+
+function joinMail(payload: Record<string, unknown>, id: string): OutgoingMail {
+  const name = str(payload.name, 120).trim() || 'Website visitor';
+  const email = str(payload.email, 160).trim();
+  return composeMail({
+    badge: 'Membership application',
+    heading: `New application — ${name}`,
+    intro: 'Someone just applied to join the club through the website. Reply to this email to reach them directly.',
+    fields: [
+      ['Name', name],
+      ['Email', email],
+      ['Phone', str(payload.phone, 24)],
+      ['Roll number', str(payload.rollNumber, 40)],
+      ['Department', str(payload.department, 80)],
+      ['Year', str(payload.year, 20)],
+      ['Preferred domain', str(payload.domain, 60)],
+      ['Archetype', str(payload.archetype, 80)],
+      ['Motivation', str(payload.motivation, 1000)],
+      ['Application ID', id],
+    ],
+    replyTo: email,
+  });
+}
+
+function contactMail(payload: Record<string, unknown>, id: string): OutgoingMail {
+  const name = str(payload.name, 120).trim();
+  const handle = str(payload.handle, 160).trim();
+  return composeMail({
+    badge: 'Contact message',
+    heading: `New message — ${name || handle || 'Website visitor'}`,
+    intro: 'A visitor sent a message through the website contact form.',
+    fields: [
+      ['Name', name],
+      ['Contact handle', handle],
+      ['Message', str(payload.message, 4000)],
+      ['Message ID', id],
+    ],
+    replyTo: handle,
+  });
+}
+
+type EventSummary = { title?: string; starts_at?: string; location?: string };
+
+async function fetchEventSummary(
+  eventId: string,
+  apikey: string,
+  supabaseUrl: string
+): Promise<EventSummary | null> {
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/public_events?id=eq.${encodeURIComponent(eventId)}&select=title,starts_at,location&limit=1`,
+      {
+        headers: { apikey, Accept: 'application/json' },
+        signal: AbortSignal.timeout(4_000),
+      }
+    );
+    if (!res.ok) return null;
+    const rows: unknown = await res.json().catch(() => null);
+    return Array.isArray(rows) && isRecord(rows[0]) ? (rows[0] as EventSummary) : null;
+  } catch {
+    return null;
+  }
+}
+
+function eventMail(
+  payload: Record<string, unknown>,
+  id: string,
+  event: EventSummary | null
+): OutgoingMail {
+  const name = str(payload.name, 120).trim() || 'Website visitor';
+  const email = str(payload.email, 160).trim();
+  return composeMail({
+    badge: 'Event registration',
+    heading: `New signup — ${name}`,
+    intro: 'Someone registered for a club event through the website.',
+    fields: [
+      ['Event', event?.title ?? str(payload.eventId, 36)],
+      ['When', formatWhen(event?.starts_at)],
+      ['Where', event?.location ?? ''],
+      ['Name', name],
+      ['Email', email],
+      ['Phone', str(payload.phone, 40)],
+      ['Roll number', str(payload.rollNumber, 40)],
+      ['Department', str(payload.department, 80)],
+      ['Year', str(payload.year, 30)],
+      ['Notes', str(payload.notes, 1000)],
+      ['Registration ID', id],
+    ],
+    replyTo: email,
+  });
+}
+
+async function buildMailFor(
+  action: ActionName,
+  payload: Record<string, unknown>,
+  id: string,
+  supabaseUrl: string,
+  apikey: string
+): Promise<OutgoingMail> {
+  if (action === 'event') {
+    const event = await fetchEventSummary(str(payload.eventId, 36), apikey, supabaseUrl);
+    return eventMail(payload, id, event);
+  }
+  return action === 'join' ? joinMail(payload, id) : contactMail(payload, id);
+}
+
+function splitSender(value: string): { name: string; email: string } {
+  const match = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(value);
+  if (match) {
+    return {
+      name: match[1].replace(/^"|"$/g, '').trim() || "Coders' Club BBIT",
+      email: match[2].trim(),
+    };
+  }
+  return { name: "Coders' Club BBIT", email: value.trim() };
+}
+
+async function pushMail(mail: OutgoingMail): Promise<void> {
+  const to = notifyRecipients();
+  if (to.length === 0) return;
+
+  const resendKey = Deno.env.get('RESEND_API_KEY')?.trim();
+  const brevoKey = Deno.env.get('BREVO_API_KEY')?.trim();
+  const configuredFrom = (Deno.env.get('NOTIFY_FROM') ?? '').trim();
+
+  try {
+    if (resendKey) {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: configuredFrom || "Coders' Club BBIT <onboarding@resend.dev>",
+          to,
+          subject: mail.subject,
+          html: mail.html,
+          text: mail.text,
+          ...(mail.replyTo ? { reply_to: mail.replyTo } : {}),
+        }),
+        signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        const detail = (await response.text().catch(() => '')).slice(0, 200);
+        console.error(
+          `[public-submit] Resend rejected the notification (${response.status}): ${detail}`
+        );
+      }
+      return;
+    }
+
+    if (brevoKey) {
+      if (!configuredFrom) {
+        console.error(
+          '[public-submit] BREVO_API_KEY is set but NOTIFY_FROM (a verified sender) is missing.'
+        );
+        return;
+      }
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': brevoKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sender: splitSender(configuredFrom),
+          to: to.map((email) => ({ email })),
+          subject: mail.subject,
+          htmlContent: mail.html,
+          textContent: mail.text,
+          ...(mail.replyTo ? { replyTo: { email: mail.replyTo } } : {}),
+        }),
+        signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        const detail = (await response.text().catch(() => '')).slice(0, 200);
+        console.error(
+          `[public-submit] Brevo rejected the notification (${response.status}): ${detail}`
+        );
+      }
+    }
+  } catch (err) {
+    console.error(
+      `[public-submit] Notification email failed: ${
+        err instanceof Error ? err.message : 'unknown error'
+      }`
+    );
+  }
+}
+
+const runtime = (
+  globalThis as { EdgeRuntime?: { waitUntil(promise: Promise<unknown>): void } }
+).EdgeRuntime;
+
+/** Deliver without delaying the visitor's response; the record is already saved. */
+function notifyInBackground(task: Promise<unknown>): void {
+  if (runtime?.waitUntil) runtime.waitUntil(task);
+  else void task;
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get('origin');
 
@@ -243,8 +575,10 @@ Deno.serve(async (req: Request) => {
     return jsonResponse(400, { error: 'Invalid submission request.' }, origin);
   }
 
-  const action = ACTIONS[parsed.action as ActionName];
-  const rpcArgs = action.build(parsed.payload);
+  const payload = parsed.payload;
+  const actionName = parsed.action as ActionName;
+  const action = ACTIONS[actionName];
+  const rpcArgs = action.build(payload);
   if (!rpcArgs) {
     return jsonResponse(400, { error: 'Invalid event identifier.' }, origin);
   }
@@ -278,7 +612,23 @@ Deno.serve(async (req: Request) => {
       const safe = sanitizeUpstreamError(upstream.status, raw);
       return jsonResponse(safe.status, { error: safe.message }, origin);
     }
-    return jsonResponse(200, { id: typeof raw === 'string' ? raw : null }, origin);
+
+    const id = typeof raw === 'string' ? raw : '';
+    // Honeypot-filled submissions are fake successes; never alert the inbox for bots.
+    if (id && !str(payload.website, 200).trim()) {
+      notifyInBackground(
+        buildMailFor(actionName, payload, id, supabaseUrl, apikey)
+          .then((mail) => pushMail(mail))
+          .catch((err) => {
+            console.error(
+              `[public-submit] Could not prepare notification: ${
+                err instanceof Error ? err.message : 'unknown error'
+              }`
+            );
+          })
+      );
+    }
+    return jsonResponse(200, { id: id || null }, origin);
   } catch {
     return jsonResponse(504, { error: 'Submission timed out. Please try again.' }, origin);
   }

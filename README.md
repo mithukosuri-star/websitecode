@@ -34,6 +34,6 @@ CI runs lint, unit tests, build, bundle verification, negative secret/allowlist 
 
 ## Content and deployment
 
-Events, projects and the public member roster come from Supabase. Admin edits appear on the public site after a reload or window focus. The contact form writes to the admin inbox; users may also email the club directly. Built-in event registrations go to the dashboard with atomic capacity enforcement; Google Form responses remain in Google Forms.
+Events, projects and the public member roster come from Supabase. Admin edits appear on the public site after a reload or window focus. The contact form writes to the admin inbox; users may also email the club directly. Built-in event registrations go to the dashboard with atomic capacity enforcement; Google Form responses remain in Google Forms. Join applications, contact messages and event registrations also trigger an alert email to the club inbox through the `public-submit` Edge Function (Resend or Brevo) — see [supabase/README.md](supabase/README.md#email-notifications-mail-in-your-inbox-per-submission).
 
 Deploy the Vite build to Vercel with the public Supabase environment variables configured for the deployment (do **not** set `ARENA_PREVIEW_BUILD` on Vercel). `vercel.json` rewrites SPA routes such as `/admin/events` to `index.html` while real files and missing asset paths bypass the rewrite. Apply and verify database migrations and deploy `public-submit` **before** deploying a frontend that depends on them. Use a separate staging project and back up production first.
