@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight,
@@ -8,7 +8,6 @@ import {
   FileSpreadsheet,
   Loader2,
   MapPin,
-  Send,
   Users,
   X,
 } from 'lucide-react';
@@ -16,8 +15,12 @@ import { publicFormError } from '../lib/supabase';
 import { submitEventRegistration } from '../lib/publicApi';
 import { parseGoogleFormInput } from '../lib/googleForms';
 import type { PublicEventItem } from '../lib/publicEvents';
-import { EASE_OUT_EXPO } from '../lib/utils';
+import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
 import { useDialogFocus } from '../lib/useDialogFocus';
+import DartSendButton, {
+  type DartSendButtonHandle,
+  type DartState,
+} from './ui/dart-send-button';
 
 const DEPARTMENTS = ['CSE', 'IT', 'ECE', 'EE', 'ME', 'CE', 'AIML', 'CSBS', 'BCA', 'MCA', 'Other'];
 const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Alumni / Other'];
@@ -228,19 +231,34 @@ export function EventBuiltInRegistrationModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittedForId, setSubmittedForId] = useState<string | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  const dartRef = useRef<DartSendButtonHandle>(null);
+  /* Set when the dart reaches "sent"; the success panel swaps in as the
+     button starts dropping back ("resetting"), or on return to "idle"
+     under reduced motion (which skips "resetting"). */
+  const dartSentRef = useRef(false);
 
   const dialogRef = useDialogFocus(Boolean(event));
   useLockBodyAndEscape(Boolean(event), onClose);
 
   const succeeded = Boolean(event && submittedForId === event.id);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!event) return;
-    if (website.trim()) {
-      setSubmittedForId(event.id);
-      return;
+  function handleDartState(next: DartState) {
+    if (next === 'sent') dartSentRef.current = true;
+    if (next === 'resetting' || (reducedMotion && next === 'idle' && dartSentRef.current)) {
+      dartSentRef.current = false;
+      if (event) setSubmittedForId(event.id);
     }
+  }
+
+  /* Runs inside the Dart button: returns false on any validation/DB
+     failure so the paper never folds for a registration that wasn't sent.
+     On success the dart flies, and `handleDartState` swaps this form for
+     the success panel as the button resets. */
+  async function submitRegistration(): Promise<boolean> {
+    if (!event) return false;
+    /* Honeypot: pretend success (the dart flies) but store nothing. */
+    if (website.trim()) return true;
 
     setError(null);
     const trimmedName = name.trim();
@@ -248,11 +266,11 @@ export function EventBuiltInRegistrationModal({
 
     if (!trimmedName) {
       setError('Please enter your full name.');
-      return;
+      return false;
     }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmedEmail)) {
       setError('Please enter a valid email address.');
-      return;
+      return false;
     }
 
     setSubmitting(true);
@@ -271,12 +289,13 @@ export function EventBuiltInRegistrationModal({
 
       if (insertErr) {
         setError(publicFormError(insertErr, 'Could not submit registration.'));
-        return;
+        return false;
       }
 
-      setSubmittedForId(event.id);
+      return true;
     } catch {
       setError('Could not submit registration. Please check your connection and try again.');
+      return false;
     } finally {
       setSubmitting(false);
     }
@@ -347,9 +366,16 @@ export function EventBuiltInRegistrationModal({
                 </button>
               </div>
             ) : (
-              <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-3.5">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  /* Enter-key submit flies the same dart as a click. */
+                  dartRef.current?.send();
+                }}
+                className="mt-5 space-y-3.5"
+              >
                 {error && (
-                  <p className="rounded-xl border border-[#ef4444]/35 bg-[#ef4444]/10 px-3.5 py-2.5 text-xs text-[#ff9a9a]">
+                  <p role="alert" className="rounded-xl border border-[#ef4444]/35 bg-[#ef4444]/10 px-3.5 py-2.5 text-xs text-[#ff9a9a]">
                     {error}
                   </p>
                 )}
@@ -473,27 +499,32 @@ export function EventBuiltInRegistrationModal({
                   />
                 </label>
 
-                <div className="flex items-center justify-end gap-3 pt-2">
+                {/* The dart is centred so its flight arc (up to ~1.7 button
+                    widths up-right) stays inside the dialog instead of
+                    being clipped by its rounded, overflow-hidden edge. */}
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center pt-2">
                   <button
                     type="button"
                     onClick={onClose}
                     disabled={submitting}
-                    className="cursor-pointer rounded-full px-4 py-2.5 text-xs font-medium text-white/60 hover:text-white"
+                    className="cursor-pointer justify-self-start rounded-full px-4 py-2.5 text-xs font-medium text-white/60 hover:text-white disabled:opacity-50"
                   >
                     Cancel
                   </button>
-                  <button
-                    type="submit"
+                  <DartSendButton
+                    ref={dartRef}
+                    theme="dark"
+                    label={submitting ? 'Registering…' : 'Register'}
+                    ariaLabel={event ? `Register for ${event.title}` : 'Register'}
+                    sentLabel="Registered"
+                    holdMs={1400}
                     disabled={submitting}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-white px-6 py-2.5 text-xs font-semibold tracking-[0.16em] text-ink uppercase transition-colors hover:bg-violet-soft disabled:opacity-50"
-                  >
-                    {submitting ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Send className="h-3.5 w-3.5" />
-                    )}
-                    <span>{submitting ? 'Submitting…' : 'Submit Registration'}</span>
-                  </button>
+                    onSend={submitRegistration}
+                    onStateChange={handleDartState}
+                    style={{ '--u': '54px' } as CSSProperties}
+                    className="justify-self-center"
+                  />
+                  <span />
                 </div>
               </form>
             )}
