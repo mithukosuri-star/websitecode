@@ -42,13 +42,15 @@ Configure Edge Function secrets (Dashboard → Project Settings → Edge Functio
 
 | Secret | Required | Purpose |
 | --- | --- | --- |
-| `NOTIFY_EMAIL` | yes | Comma-separated recipients, e.g. `codersclub.bbit.official@gmail.com` (max 5). Empty = notifications off. |
-| `RESEND_API_KEY` | one provider | [Resend](https://resend.com/api-keys) API key (`re_…`). |
-| `BREVO_API_KEY` | one provider | Alternative: [Brevo](https://app.brevo.com/api-key) API key. |
-| `NOTIFY_FROM` | optional | Verified sender, e.g. `Coders' Club <alerts@yourdomain.dev>`. Resend default is the `onboarding@resend.dev` test sender; Brevo **requires** this. |
+| `NOTIFY_EMAIL` | yes | Comma-separated recipients, e.g. `club@gmail.com,lead@gmail.com` (max 5). Empty = notifications off. |
+| `BREVO_API_KEY` | preferred | [Brevo](https://app.brevo.com/api-key) key (`xkeysib-…`). **Wins when both providers are set.** Delivers to any recipient once a sender is verified. |
+| `RESEND_API_KEY` | fallback | [Resend](https://resend.com/api-keys) key (`re_…`). Used only when `BREVO_API_KEY` is absent. |
+| `NOTIFY_FROM` | required for Brevo | Verified sender, e.g. `"Coders' Club <club@gmail.com>"` (role address preferred) or `"Coders' Club <alerts@yourdomain.dev>"`. Resend fallback defaults to `onboarding@resend.dev`. |
 
 - Resend's test sender (`onboarding@resend.dev`) only delivers to the **Resend account owner's own email address**. To alert any other inbox, verify a domain in Resend and set `NOTIFY_FROM` to an address on it.
-- Each recipient is sent as its own Resend request, so one ineligible address (e.g. a second recipient added before a domain is verified) is logged to `functions logs public-submit` but never blocks delivery to the others.
+- Each recipient is sent as its own provider request, so one ineligible address is logged to `functions logs public-submit` but never blocks delivery to the others.
+- **Brevo setup (no domain needed):** Senders, Domains & Dedicated IPs → *Senders* → add the sender address → click the verification link Brevo emails you. Then set `BREVO_API_KEY` and `NOTIFY_FROM` to that sender. Prefer a role address (`club@gmail.com`) over a personal one, since every alert shows it.
+- Brevo free plan: 300 emails/day, 1 sender address. Rotate the key (`DELETE /v3/account/apiKey`) if it is ever exposed.
 - The recipient/API key are server-side Edge secrets — never `VITE_*`, never in the browser bundle.
 - Replies from the inbox go straight to the applicant/registrant (`reply_to` is the submitter's email).
 - Direct-to-PostgREST fallback (only when the Edge Function is unreachable) still stores the submission but cannot send email.

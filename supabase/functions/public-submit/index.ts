@@ -208,8 +208,8 @@ function sanitizeUpstreamError(status: number, raw: unknown): { status: number; 
 // Configure with Edge Function secrets (Project → Edge Functions → Secrets):
 //
 //   NOTIFY_EMAIL       comma-separated recipients, e.g. "club@gmail.com,lead@gmail.com"
-//   RESEND_API_KEY     https://resend.com/api-keys   (or…)
-//   BREVO_API_KEY      https://app.brevo.com/api-key
+//   BREVO_API_KEY      https://app.brevo.com/api-key  (preferred when set)
+//   RESEND_API_KEY     https://resend.com/api-keys     (fallback)
 //   NOTIFY_FROM        optional verified sender, e.g. "Coders' Club <alerts@club.dev>"
 //                      Resend default: onboarding@resend.dev (test sender)
 //
@@ -487,22 +487,35 @@ async function sendViaResend(mail: OutgoingMail, to: string[], key: string, from
 }
 
 async function sendViaBrevo(mail: OutgoingMail, to: string[], key: string, from: string): Promise<void> {
-  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: { 'api-key': key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      sender: splitSender(from),
-      to: to.map((email) => ({ email })),
-      subject: mail.subject,
-      htmlContent: mail.html,
-      textContent: mail.text,
-      ...(mail.replyTo ? { replyTo: { email: mail.replyTo } } : {}),
-    }),
-    signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
-  });
-  if (!response.ok) {
-    const detail = (await response.text().catch(() => '')).slice(0, 200);
-    console.error(`[public-submit] Brevo rejected the notification (${response.status}): ${detail}`);
+  const results = await Promise.allSettled(
+    to.map(async (recipient) => {
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': key,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          sender: splitSender(from),
+          to: [{ email: recipient }],
+          subject: mail.subject,
+          htmlContent: mail.html,
+          textContent: mail.text,
+          ...(mail.replyTo ? { replyTo: { email: mail.replyTo } } : {}),
+        }),
+        signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        const detail = (await response.text().catch(() => '')).slice(0, 200);
+        throw new Error(`${recipient}: ${response.status} ${detail}`);
+      }
+    })
+  );
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      console.error(`[public-submit] Brevo rejected the notification — ${String(result.reason)}`);
+    }
   }
 }
 
@@ -510,21 +523,13 @@ async function pushMail(mail: OutgoingMail): Promise<void> {
   const to = notifyRecipients();
   if (to.length === 0) return;
 
-  const resendKey = Deno.env.get('RESEND_API_KEY')?.trim();
   const brevoKey = Deno.env.get('BREVO_API_KEY')?.trim();
+  const resendKey = Deno.env.get('RESEND_API_KEY')?.trim();
   const configuredFrom = (Deno.env.get('NOTIFY_FROM') ?? '').trim();
 
   try {
-    if (resendKey) {
-      await sendViaResend(
-        mail,
-        to,
-        resendKey,
-        configuredFrom || "Coders' Club BBIT <onboarding@resend.dev>"
-      );
-      return;
-    }
-
+    // Brevo is preferred: it can deliver to any recipient once the sender is
+    // verified, unlike Resend's test sender which only reaches the account owner.
     if (brevoKey) {
       if (!configuredFrom) {
         console.error(
@@ -533,6 +538,16 @@ async function pushMail(mail: OutgoingMail): Promise<void> {
         return;
       }
       await sendViaBrevo(mail, to, brevoKey, configuredFrom);
+      return;
+    }
+
+    if (resendKey) {
+      await sendViaResend(
+        mail,
+        to,
+        resendKey,
+        configuredFrom || "Coders' Club BBIT <onboarding@resend.dev>"
+      );
     }
   } catch (err) {
     console.error(
