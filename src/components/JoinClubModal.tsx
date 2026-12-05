@@ -1,12 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowUpRight, CheckCircle2, Loader2, Send, Sparkles, X } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Sparkles, X } from 'lucide-react';
 import { CLUB } from '../data/clubData';
 import { isSupabaseConfigured, publicFormError } from '../lib/supabase';
 import { submitJoinApplication } from '../lib/publicApi';
 import { JOIN_MODAL_EVENT, type OpenJoinModalPayload } from '../lib/joinModal';
-import { EASE_OUT_EXPO } from '../lib/utils';
+import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
 import { useDialogFocus } from '../lib/useDialogFocus';
+import DartSendButton, {
+  type DartSendButtonHandle,
+  type DartState,
+} from './ui/dart-send-button';
 
 const DEPARTMENTS = ['CSE', 'IT', 'ECE', 'EE', 'ME', 'CE', 'AIML', 'CSBS', 'BCA', 'MCA', 'Other'];
 const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
@@ -36,12 +40,27 @@ export function JoinClubModal() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  const dartRef = useRef<DartSendButtonHandle>(null);
+  /* Set when the dart reaches "sent"; the success panel swaps in as the
+     button starts dropping back ("resetting"), or on return to "idle"
+     under reduced motion (which skips "resetting"). */
+  const dartSentRef = useRef(false);
+
+  function handleDartState(next: DartState) {
+    if (next === 'sent') dartSentRef.current = true;
+    if (next === 'resetting' || (reducedMotion && next === 'idle' && dartSentRef.current)) {
+      dartSentRef.current = false;
+      setSubmitted(true);
+    }
+  }
 
   useEffect(() => {
     const handler = (e: Event) => {
       const payload = (e as CustomEvent<OpenJoinModalPayload | undefined>).detail;
       setSubmitted(false);
       setError(null);
+      dartSentRef.current = false;
       if (payload?.archetype) setArchetype(payload.archetype.slice(0, 80));
       if (payload?.domain) {
         const matched = DOMAIN_CHOICES.find((d) =>
@@ -69,8 +88,11 @@ export function JoinClubModal() {
     };
   }, [open]);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  /* Runs inside the Dart button: returns false on any validation/DB
+     failure so the paper never folds for an application that wasn't sent.
+     On success the dart flies, and `handleDartState` swaps this form for
+     the success panel as the button resets. */
+  async function submitApplication(): Promise<boolean> {
     setError(null);
 
     const trimmedName = name.trim();
@@ -78,21 +100,19 @@ export function JoinClubModal() {
 
     if (!trimmedName) {
       setError('Please enter your full name.');
-      return;
+      return false;
     }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmedEmail)) {
       setError('Please enter a valid email address.');
-      return;
+      return false;
     }
     if (!isSupabaseConfigured) {
       setError('Club database is not configured in this environment.');
-      return;
+      return false;
     }
 
-    if (website.trim()) {
-      setSubmitted(true);
-      return;
-    }
+    /* Honeypot: pretend success (the dart flies) but store nothing. */
+    if (website.trim()) return true;
 
     setSubmitting(true);
     try {
@@ -111,12 +131,13 @@ export function JoinClubModal() {
 
       if (insertErr) {
         setError(publicFormError(insertErr, 'Could not submit your application. Please try again.'));
-        return;
+        return false;
       }
 
-      setSubmitted(true);
+      return true;
     } catch {
       setError('Could not submit your application. Please check your connection and try again.');
+      return false;
     } finally {
       setSubmitting(false);
     }
@@ -204,9 +225,16 @@ export function JoinClubModal() {
                   </div>
                 </div>
               ) : (
-                <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    /* Enter-key submit flies the same dart as a click. */
+                    dartRef.current?.send();
+                  }}
+                  className="flex flex-col gap-4"
+                >
                   {error && (
-                    <div className="rounded-xl border border-[#ef4444]/35 bg-[#ef4444]/10 px-4 py-2.5 text-xs text-[#ff9a9a]">
+                    <div role="alert" className="rounded-xl border border-[#ef4444]/35 bg-[#ef4444]/10 px-4 py-2.5 text-xs text-[#ff9a9a]">
                       {error}
                     </div>
                   )}
@@ -366,32 +394,32 @@ export function JoinClubModal() {
                     />
                   </label>
 
-                  <div className="mt-2 flex items-center justify-end gap-3 border-t border-white/8 pt-4">
+                  {/* The dart is centred so its flight arc (up to ~1.7 button
+                      widths up-right) stays inside the dialog instead of
+                      being clipped by its rounded, overflow-hidden edge. */}
+                  <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center border-t border-white/8 pt-4">
                     <button
                       type="button"
                       onClick={() => setOpen(false)}
                       disabled={submitting}
-                      className="cursor-pointer rounded-full px-4 py-2 text-xs font-medium text-white/55 transition-colors hover:text-white"
+                      className="cursor-pointer justify-self-start rounded-full px-4 py-2 text-xs font-medium text-white/55 transition-colors hover:text-white disabled:opacity-50"
                     >
                       Cancel
                     </button>
-                    <button
-                      type="submit"
+                    <DartSendButton
+                      ref={dartRef}
+                      theme="dark"
+                      label={submitting ? 'Sending…' : 'Apply now'}
+                      ariaLabel="Submit membership application"
+                      sentLabel="Sent"
+                      holdMs={1400}
                       disabled={submitting}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-white px-6 py-2.5 text-xs font-semibold tracking-[0.16em] text-ink uppercase transition-colors hover:bg-violet-soft disabled:opacity-60"
-                    >
-                      {submitting ? (
-                        <>
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          <span>Submitting…</span>
-                        </>
-                      ) : (
-                        <>
-                          <Send className="h-3.5 w-3.5" />
-                          <span>Submit Application</span>
-                        </>
-                      )}
-                    </button>
+                      onSend={submitApplication}
+                      onStateChange={handleDartState}
+                      style={{ '--u': '54px' } as CSSProperties}
+                      className="justify-self-center"
+                    />
+                    <span />
                   </div>
                 </form>
               )}

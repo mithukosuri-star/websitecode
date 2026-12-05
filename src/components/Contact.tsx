@@ -1,11 +1,15 @@
-import { useState, type FormEvent } from 'react';
-import { Check, Copy, Globe, MapPin, Send } from 'lucide-react';
+import { useRef, useState, type CSSProperties } from 'react';
+import { Check, Copy, Globe, MapPin } from 'lucide-react';
 import { ArrowUpRight } from 'lucide-react';
 import { CLUB } from '../data/clubData';
 import { isSupabaseConfigured, publicFormError } from '../lib/supabase';
 import { submitContactMessage } from '../lib/publicApi';
+import { usePrefersReducedMotion } from '../lib/utils';
 import { Eyebrow, Reveal, WordReveal } from './ui/Reveal';
-import { ShimmerButton } from './ui/WatermelonPrimitives';
+import DartSendButton, {
+  type DartSendButtonHandle,
+  type DartState,
+} from './ui/dart-send-button';
 
 export function Contact() {
   const [copied, setCopied] = useState(false);
@@ -15,6 +19,17 @@ export function Contact() {
   const [website, setWebsite] = useState(''); // honeypot
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const dartRef = useRef<DartSendButtonHandle>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  const dartSentRef = useRef(false);
+
+  function handleDartState(next: DartState) {
+    if (next === 'sent') dartSentRef.current = true;
+    if (next === 'resetting' || (reducedMotion && next === 'idle' && dartSentRef.current)) {
+      dartSentRef.current = false;
+      setFeedback('Message sent. Thank you!');
+    }
+  }
 
   const copyEmail = async () => {
     try {
@@ -26,23 +41,23 @@ export function Contact() {
     }
   };
 
-  const onSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const sendContactMessage = async (): Promise<boolean> => {
     setFeedback('');
-    if (!message.trim()) { setFeedback('Please enter a message.'); return; }
-    if (website.trim()) { setFeedback('Message sent. Thank you!'); return; }
-    if (!isSupabaseConfigured) { setFeedback('The inbox is unavailable. Please email us instead.'); return; }
+    if (!message.trim()) { setFeedback('Please enter a message.'); return false; }
+    if (website.trim()) return true; // honeypot: pretend success, don't store
+    if (!isSupabaseConfigured) { setFeedback('The inbox is unavailable. Please email us instead.'); return false; }
     setSending(true);
     try {
       const { error } = await submitContactMessage({ name, handle, message, website });
       if (error) {
         setFeedback(publicFormError(error, 'Could not send your message. Please try again or email us.'));
-        return;
+        return false;
       }
-      setFeedback('Message sent. Thank you!');
       setName(''); setHandle(''); setMessage('');
+      return true;
     } catch {
       setFeedback('Could not send your message. Please try again or email us.');
+      return false;
     } finally {
       setSending(false);
     }
@@ -132,7 +147,13 @@ export function Contact() {
               <p className="mt-3 text-sm leading-relaxed text-mist">
                 Send a message directly to the club inbox, or email us using the address on this page.
               </p>
-              <form onSubmit={onSubmit} className="mt-6 space-y-4">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  dartRef.current?.send();
+                }}
+                className="mt-6 space-y-4"
+              >
                 <input
                   type="text"
                   name="website"
@@ -193,10 +214,20 @@ export function Contact() {
                   />
                 </div>
                 {feedback && <p role="status" className="text-sm text-white">{feedback}</p>}
-                <ShimmerButton type="submit" disabled={sending} variant="primary" size="md" className="w-full">
-                  {sending ? 'Sending…' : 'Send message'}
-                  <Send className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
-                </ShimmerButton>
+                <div className="flex justify-center pt-2">
+                  <DartSendButton
+                    ref={dartRef}
+                    theme="dark"
+                    label={sending ? 'Sending…' : 'Send message'}
+                    ariaLabel="Send contact message"
+                    sentLabel="Sent"
+                    holdMs={1400}
+                    disabled={sending}
+                    onSend={sendContactMessage}
+                    onStateChange={handleDartState}
+                    style={{ '--u': '54px' } as CSSProperties}
+                  />
+                </div>
               </form>
             </Reveal>
           </div>
