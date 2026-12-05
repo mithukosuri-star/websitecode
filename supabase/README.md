@@ -47,8 +47,8 @@ Configure Edge Function secrets (Dashboard → Project Settings → Edge Functio
 | `BREVO_API_KEY` | one provider | Alternative: [Brevo](https://app.brevo.com/api-key) API key. |
 | `NOTIFY_FROM` | optional | Verified sender, e.g. `Coders' Club <alerts@yourdomain.dev>`. Resend default is the `onboarding@resend.dev` test sender; Brevo **requires** this. |
 
-Notes:
 - Resend's test sender (`onboarding@resend.dev`) only delivers to the **Resend account owner's own email address**. To alert any other inbox, verify a domain in Resend and set `NOTIFY_FROM` to an address on it.
+- Each recipient is sent as its own Resend request, so one ineligible address (e.g. a second recipient added before a domain is verified) is logged to `functions logs public-submit` but never blocks delivery to the others.
 - The recipient/API key are server-side Edge secrets — never `VITE_*`, never in the browser bundle.
 - Replies from the inbox go straight to the applicant/registrant (`reply_to` is the submitter's email).
 - Direct-to-PostgREST fallback (only when the Edge Function is unreachable) still stores the submission but cannot send email.

@@ -449,6 +449,63 @@ function splitSender(value: string): { name: string; email: string } {
   return { name: "Coders' Club BBIT", email: value.trim() };
 }
 
+/**
+ * Send with Resend. Each recipient gets its own request: Resend rejects the
+ * WHOLE request when one address is ineligible (e.g. an unverified domain on
+ * the free tier), so batching could silence an otherwise-valid inbox.
+ */
+async function sendViaResend(mail: OutgoingMail, to: string[], key: string, from: string): Promise<void> {
+  const results = await Promise.allSettled(
+    to.map(async (recipient) => {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from,
+          to: [recipient],
+          subject: mail.subject,
+          html: mail.html,
+          text: mail.text,
+          ...(mail.replyTo ? { reply_to: mail.replyTo } : {}),
+        }),
+        signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        const detail = (await response.text().catch(() => '')).slice(0, 200);
+        throw new Error(`${recipient}: ${response.status} ${detail}`);
+      }
+    })
+  );
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      console.error(`[public-submit] Resend rejected the notification — ${String(result.reason)}`);
+    }
+  }
+}
+
+async function sendViaBrevo(mail: OutgoingMail, to: string[], key: string, from: string): Promise<void> {
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sender: splitSender(from),
+      to: to.map((email) => ({ email })),
+      subject: mail.subject,
+      htmlContent: mail.html,
+      textContent: mail.text,
+      ...(mail.replyTo ? { replyTo: { email: mail.replyTo } } : {}),
+    }),
+    signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => '')).slice(0, 200);
+    console.error(`[public-submit] Brevo rejected the notification (${response.status}): ${detail}`);
+  }
+}
+
 async function pushMail(mail: OutgoingMail): Promise<void> {
   const to = notifyRecipients();
   if (to.length === 0) return;
@@ -459,28 +516,12 @@ async function pushMail(mail: OutgoingMail): Promise<void> {
 
   try {
     if (resendKey) {
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: configuredFrom || "Coders' Club BBIT <onboarding@resend.dev>",
-          to,
-          subject: mail.subject,
-          html: mail.html,
-          text: mail.text,
-          ...(mail.replyTo ? { reply_to: mail.replyTo } : {}),
-        }),
-        signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
-      });
-      if (!response.ok) {
-        const detail = (await response.text().catch(() => '')).slice(0, 200);
-        console.error(
-          `[public-submit] Resend rejected the notification (${response.status}): ${detail}`
-        );
-      }
+      await sendViaResend(
+        mail,
+        to,
+        resendKey,
+        configuredFrom || "Coders' Club BBIT <onboarding@resend.dev>"
+      );
       return;
     }
 
@@ -491,25 +532,7 @@ async function pushMail(mail: OutgoingMail): Promise<void> {
         );
         return;
       }
-      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers: { 'api-key': brevoKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sender: splitSender(configuredFrom),
-          to: to.map((email) => ({ email })),
-          subject: mail.subject,
-          htmlContent: mail.html,
-          textContent: mail.text,
-          ...(mail.replyTo ? { replyTo: { email: mail.replyTo } } : {}),
-        }),
-        signal: AbortSignal.timeout(MAIL_TIMEOUT_MS),
-      });
-      if (!response.ok) {
-        const detail = (await response.text().catch(() => '')).slice(0, 200);
-        console.error(
-          `[public-submit] Brevo rejected the notification (${response.status}): ${detail}`
-        );
-      }
+      await sendViaBrevo(mail, to, brevoKey, configuredFrom);
     }
   } catch (err) {
     console.error(
