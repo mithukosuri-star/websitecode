@@ -34,6 +34,25 @@ Applied in `20261204120000_security_hardening.sql`:
 
 Even if an attacker calls PostgREST directly and skips the Edge Function, direct table INSERTs are revoked and the SQL RPCs independently enforce validation, dedupe, capacity, and hashed fixed-window rate limits (`submission_rate_limits` stores only SHA-256 hashes, no plaintext emails/IPs).
 
+### Email notifications (mail in your inbox per submission)
+
+After a row is stored, `public-submit` sends a best-effort alert email to the club inbox for **membership applications, contact messages and event registrations**. Email failures are logged (`supabase functions logs public-submit`) and never change the visitor's response — the record is already in Postgres and the admin dashboard. Honeypot-filled (bot) submissions are stored but never emailed. The send runs under `EdgeRuntime.waitUntil`, so it never delays the form response.
+
+Configure Edge Function secrets (Dashboard → Project Settings → Edge Functions → Secrets, or `supabase secrets set`):
+
+| Secret | Required | Purpose |
+| --- | --- | --- |
+| `NOTIFY_EMAIL` | yes | Comma-separated recipients, e.g. `codersclub.bbit.official@gmail.com` (max 5). Empty = notifications off. |
+| `RESEND_API_KEY` | one provider | [Resend](https://resend.com/api-keys) API key (`re_…`). |
+| `BREVO_API_KEY` | one provider | Alternative: [Brevo](https://app.brevo.com/api-key) API key. |
+| `NOTIFY_FROM` | optional | Verified sender, e.g. `Coders' Club <alerts@yourdomain.dev>`. Resend default is the `onboarding@resend.dev` test sender; Brevo **requires** this. |
+
+Notes:
+- Resend's test sender (`onboarding@resend.dev`) only delivers to the **Resend account owner's own email address**. To alert any other inbox, verify a domain in Resend and set `NOTIFY_FROM` to an address on it.
+- The recipient/API key are server-side Edge secrets — never `VITE_*`, never in the browser bundle.
+- Replies from the inbox go straight to the applicant/registrant (`reply_to` is the submitter's email).
+- Direct-to-PostgREST fallback (only when the Edge Function is unreachable) still stores the submission but cannot send email.
+
 Deploy the function:
 
 ```sh
