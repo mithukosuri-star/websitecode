@@ -134,8 +134,8 @@ export function publicFormError(
   if (/registration is closed|event was not found/i.test(message)) {
     return 'Registration for this event is currently closed.';
   }
-  if (/invalid (?:name|email|input|field)|valid email/i.test(message)) {
-    return 'Please check your details and try again.';
+  if (/invalid (?:name|email|input|field)|valid email|please check your details/i.test(message)) {
+    return 'Please check the form fields and try again.';
   }
   return fallback;
 }

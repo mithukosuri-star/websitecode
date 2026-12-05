@@ -110,6 +110,10 @@ begin
   if public.submit_contact_message('Visitor', 'visitor@example.test', 'Hello club, love your work!', '') is null then
     raise exception 'submit_contact_message failed';
   end if;
+  -- The website marks the contact handle as optional; empty handles must pass.
+  if public.submit_contact_message('Visitor without handle', '', 'I would like to learn more.', '') is null then
+    raise exception 'submit_contact_message rejected an optional empty handle';
+  end if;
   -- Honeypot returns an id without storing a row.
   perform public.submit_contact_message('Bot', 'bot@example.test', 'spam spam spam', 'http://spam.test');
 
@@ -140,6 +144,9 @@ begin
   end if;
   if (select count(*) from public.contact_messages where handle = 'visitor@example.test') <> 1 then
     raise exception 'legitimate contact message missing';
+  end if;
+  if (select count(*) from public.contact_messages where name = 'Visitor without handle' and handle = '') <> 1 then
+    raise exception 'contact message with optional empty handle missing';
   end if;
   if (select count(*) from public.event_registrations where event_id = 'aaa00000-0000-4000-8000-000000000001') <> 1 then
     raise exception 'expected exactly 1 registration';
