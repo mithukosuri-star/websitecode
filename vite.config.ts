@@ -3,6 +3,7 @@ import { defineConfig, loadEnv } from 'vite'
 import type { UserConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
 import {
   assertPublicEnvIsSafe,
   securityHeaders,
@@ -27,6 +28,59 @@ export default defineConfig(async ({ mode, command }) => {
   const plugins: NonNullable<UserConfig['plugins']> = [
     react(),
     tailwindcss(),
+    // Installable PWA: web app manifest + service worker for install prompts
+    // (Chrome/Edge desktop & Android, iOS "Add to Home Screen"). Offline
+    // support is intentionally NOT a goal — we only precache the static app
+    // shell so the app qualifies as installable and updates cleanly.
+    VitePWA({
+      registerType: 'autoUpdate',
+      // Emit an external registerSW.js (not an inline script): the production
+      // CSP in scripts/securityConfig.mjs / vercel.json is `script-src 'self'`.
+      injectRegister: 'script',
+      includeAssets: [
+        'favicon.svg',
+        'apple-touch-icon.png',
+        'pwa-192x192.png',
+        'pwa-512x512.png',
+        'maskable-icon-512x512.png',
+      ],
+      manifest: {
+        id: '/',
+        name: "Coders' Club BBIT",
+        short_name: "Coders' Club",
+        description:
+          "Coders' Club BBIT — a student-led technology community at Budge Budge Institute of Technology, Kolkata. We build what's next.",
+        theme_color: '#07060B',
+        background_color: '#07060B',
+        display: 'standalone',
+        start_url: '/',
+        scope: '/',
+        categories: ['education', 'technology'],
+        icons: [
+          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' },
+          {
+            src: '/maskable-icon-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        // Precache ONLY build-time static assets (js/css/html + the icons above).
+        globPatterns: ['**/*.{js,css,html}'],
+        // No runtime caching whatsoever: Supabase (public views, admin data,
+        // auth, RPCs) must never be cached by the service worker — those
+        // responses are private/session-scoped. Keep this empty.
+        runtimeCaching: [],
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
+      },
+    }),
     stripPreviewTelemetryPlugin({ strip: isProductionBuild && !arenaPreviewOptIn }),
   ];
 
