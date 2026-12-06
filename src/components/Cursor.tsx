@@ -25,7 +25,8 @@ export function Cursor() {
       target.x = e.clientX;
       target.y = e.clientY;
       const el = e.target as Element | null;
-      setHovering(!!el?.closest('a, button, [role="tab"], [role="button"], [data-cursor]'));
+      const nextHovering = !!el?.closest('a, button, [role="tab"], [role="button"], [data-cursor]');
+      setHovering((prev) => (prev === nextHovering ? prev : nextHovering));
     };
     const onDown = () => setPressed(true);
     const onUp = () => setPressed(false);

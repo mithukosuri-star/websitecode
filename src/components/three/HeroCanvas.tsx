@@ -80,7 +80,9 @@ export function HeroCanvas({ className = '', scrollProgressRef }: HeroCanvasProp
     rig.add(coreMesh);
 
     // Inner wireframe cage
-    const innerWireGeo = track(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(0.62, 1)));
+    const tempInner = new THREE.IcosahedronGeometry(0.62, 1);
+    const innerWireGeo = track(new THREE.WireframeGeometry(tempInner));
+    tempInner.dispose();
     const innerWireMat = track(
       new THREE.LineBasicMaterial({
         color: 0xd9c8ff,

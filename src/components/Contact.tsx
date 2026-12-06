@@ -43,7 +43,7 @@ export function Contact() {
 
   const sendContactMessage = async (): Promise<boolean> => {
     setFeedback('');
-    if (!message.trim()) { setFeedback('Please enter a message.'); return false; }
+    if (message.trim().length < 5) { setFeedback('Please enter a message of at least 5 characters.'); return false; }
     if (website.trim()) return true; // honeypot: pretend success, don't store
     if (!isSupabaseConfigured) { setFeedback('The inbox is unavailable. Please email us instead.'); return false; }
     setSending(true);

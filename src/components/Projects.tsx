@@ -73,7 +73,10 @@ function PipelinePanel({ project }: { project: ProjectItem }) {
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-mist">{step.detail}</p>
             <div className="mt-3 flex items-center gap-3">
-              <SegmentedProgress progress={step.progress} tone={step.status === 'verified' ? 'terminal' : 'violet'} />
+              <SegmentedProgress
+                progress={step.progress > 1 ? step.progress / 100 : step.progress}
+                tone={step.status === 'verified' ? 'terminal' : 'violet'}
+              />
               <span className="shrink-0 font-mono-tech text-[9.5px] tracking-[0.16em] text-white/40 uppercase">
                 {step.metric}
               </span>
