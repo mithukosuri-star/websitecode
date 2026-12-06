@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { BurnConfirm } from '../../components/ui/burn-confirm';
 import { ExternalLink, Pencil, Plus, Search, SquareTerminal, Trash2 } from 'lucide-react';
 import { statusTone } from '../lib/status';
 import { supabase, errorMessage, mediaUrl } from '../lib/supabase';
@@ -15,7 +16,6 @@ import {
 import {
   Badge,
   Button,
-  ConfirmDialog,
   EmptyState,
   Field,
   Input,
@@ -491,14 +491,39 @@ export function ProjectsPage() {
         </div>
       </Modal>
 
-      <ConfirmDialog
+      <Modal
         open={!!pendingDelete}
-        title="Delete project?"
-        body={`“${pendingDelete?.title ?? ''}” will be permanently removed from the public inventory. This cannot be undone.`}
-        loading={deleting}
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={() => void confirmDelete()}
-      />
+        onClose={() => !deleting && setPendingDelete(null)}
+        title="Delete project"
+        size="md"
+      >
+        <div className="h-[360px] w-full overflow-hidden rounded-xl">
+          <BurnConfirm
+            key={pendingDelete?.id ?? 'none'}
+            label="Hold to delete"
+            disabled={deleting}
+            onConfirm={() => void confirmDelete()}
+            after={
+              <div className="flex flex-col items-center text-center">
+                <div className="text-lg font-semibold text-white">Project deleted</div>
+                <p className="mt-1.5 text-xs text-white/60">
+                  “{pendingDelete?.title ?? ''}” has been removed.
+                </p>
+              </div>
+            }
+          >
+            <div className="text-[11px] tracking-wide text-[#6f6f76]">
+              Project · {pendingDelete?.domain ?? 'Inventory'}
+            </div>
+            <div className="mt-1.5 text-xl font-semibold tracking-tight text-[#111113]">
+              Delete “{pendingDelete?.title ?? ''}”?
+            </div>
+            <div className="mt-1.5 max-w-xs text-xs text-[#6f6f76]">
+              It will be permanently removed from the public inventory. This cannot be undone.
+            </div>
+          </BurnConfirm>
+        </div>
+      </Modal>
 
       <ToastHost toasts={toast.toasts} dismiss={toast.dismiss} />
     </>
