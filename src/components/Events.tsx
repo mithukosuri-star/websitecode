@@ -23,6 +23,7 @@ import { EventBuiltInRegistrationModal, EventGoogleFormModal } from './EventForm
 import { openJoinClubModal } from '../lib/joinModal';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
 import { FluidTabs } from './ui/WatermelonPrimitives';
+import { BorderGlow } from './ui/BorderGlow';
 
 function EventRegistrationActions({
   event,
@@ -586,13 +587,22 @@ export function Events({ eventsState }: { eventsState?: PublicEventsState }) {
                 key={`${item.title}-${item.year}-${item.rank}`}
                 index={idx}
                 columns={5}
-                className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-6 transition-transform duration-500 hover:-translate-y-1 ${
+                className={`group relative isolate flex flex-col justify-between overflow-hidden rounded-2xl border p-6 transition-transform duration-500 hover:-translate-y-1 ${
                   idx === 0
                     ? 'border-violet/35 bg-gradient-to-b from-violet/12 to-ink-2'
                     : 'border-white/8 bg-ink-2 hover:border-violet/30'
                 }`}
               >
-                <div>
+                <BorderGlow
+                  color={
+                    idx === 0
+                      ? 'rgba(196,168,255,0.9)'
+                      : 'rgba(155,109,255,0.75)'
+                  }
+                  radius={200}
+                  intensity={idx === 0 ? 1 : 0.85}
+                />
+                <div className="relative z-[2]">
                   <div className="flex items-center justify-between font-mono-tech text-[10px] tracking-[0.24em] text-white/45 uppercase">
                     <span>{item.year}</span>
                     <span className="text-violet-soft">{item.rank}</span>
@@ -601,7 +611,7 @@ export function Events({ eventsState }: { eventsState?: PublicEventsState }) {
                     {item.title}
                   </h4>
                 </div>
-                <ul className="mt-8 space-y-1.5 border-t border-white/8 pt-4">
+                <ul className="relative z-[2] mt-8 space-y-1.5 border-t border-white/8 pt-4">
                   {item.team.map((member) => (
                     <li key={member} className="text-xs text-mist">
                       {member}

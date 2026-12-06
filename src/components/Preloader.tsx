@@ -15,8 +15,8 @@ const BOOT_LINES = [
 ];
 
 const TOTAL_CHARS = BOOT_LINES.reduce((acc, l) => acc + l.text.length + 1, 0);
-const CHARS_PER_SEC = 290;
-const LINE_PAUSE_SEC = 0.04;
+const CHARS_PER_SEC = 900;
+const LINE_PAUSE_SEC = 0.012;
 const SHUTTER_COUNT = 3;
 
 const TONE_CLASS = {
@@ -75,7 +75,7 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
       cursor = next;
       setCharsTyped(cursor);
       if (cursor >= TOTAL_CHARS) {
-        window.setTimeout(() => setPhase('ready'), 180);
+        window.setTimeout(() => setPhase('ready'), 120);
         return;
       }
       raf = requestAnimationFrame(tick);
@@ -87,13 +87,13 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
 
   useEffect(() => {
     if (phase !== 'ready') return;
-    const id = window.setTimeout(triggerExit, reduced ? 350 : 880);
+    const id = window.setTimeout(triggerExit, reduced ? 220 : 320);
     return () => window.clearTimeout(id);
   }, [phase, reduced, triggerExit]);
 
   useEffect(() => {
     if (phase !== 'exit') return;
-    const id = window.setTimeout(() => cbRef.current(), reduced ? 380 : 980);
+    const id = window.setTimeout(() => cbRef.current(), reduced ? 300 : 620);
     return () => window.clearTimeout(id);
   }, [phase, reduced]);
 
@@ -146,8 +146,8 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
             initial={{ y: '0%' }}
             animate={phase === 'exit' ? { y: '-101%' } : { y: '0%' }}
             transition={{
-              duration: reduced ? 0.32 : 0.72,
-              delay: phase === 'exit' ? (reduced ? 0 : 0.14 + idx * 0.065) : 0,
+              duration: reduced ? 0.28 : 0.5,
+              delay: phase === 'exit' ? (reduced ? 0 : 0.06 + idx * 0.045) : 0,
               ease: [0.76, 0, 0.24, 1],
             }}
             className="h-full flex-1 bg-[#050409]"
