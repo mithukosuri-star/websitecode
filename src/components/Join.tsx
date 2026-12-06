@@ -5,7 +5,8 @@ import { CLUB, VIBE_CHECK } from '../data/clubData';
 import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
 import { openJoinClubModal } from '../lib/joinModal';
 import { Eyebrow, Reveal, WordReveal } from './ui/Reveal';
-import { MorphingPingInput, ShimmerButton } from './ui/WatermelonPrimitives';
+import { MorphingPingInput } from './ui/WatermelonPrimitives';
+import { SpecularButton } from './ui/SpecularButton';
 
 export function Join() {
   const reduced = usePrefersReducedMotion();
@@ -46,7 +47,7 @@ export function Join() {
         >
           <div
             className="h-full w-full bg-cover bg-center"
-            style={{ backgroundImage: "url('/images/join-portal.jpg')" }}
+            style={{ backgroundImage: "url('/images/join-portal.webp')" }}
           />
         </motion.div>
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/88 to-ink/60" />
@@ -71,10 +72,10 @@ export function Join() {
               </p>
             </Reveal>
             <Reveal delay={0.25} className="mt-8 flex flex-wrap items-center gap-3">
-              <ShimmerButton onClick={() => openJoinClubModal()} variant="primary" size="md">
+              <SpecularButton onClick={() => openJoinClubModal()} tone="solid" size="md">
                 Join now
                 <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-              </ShimmerButton>
+              </SpecularButton>
               <a
                 href={CLUB.socials[1].href}
                 target="_blank"

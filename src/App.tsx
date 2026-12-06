@@ -46,10 +46,7 @@ function App() {
   const activeIndex = useMemo(() => Math.max(SECTION_IDS.indexOf(active as (typeof SECTION_IDS)[number]), 0), [active]);
 
   return (
-    <div
-      onContextMenu={(e) => e.preventDefault()}
-      className="noise relative min-h-screen bg-ink text-white"
-    >
+    <div className="noise relative min-h-screen bg-ink text-white">
       <GitHubSky variant="background" starCount={300} seed={42} />
 
       {!ready && <Preloader onComplete={() => setReady(true)} />}

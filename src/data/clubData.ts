@@ -391,7 +391,7 @@ export const PROJECTS: ProjectItem[] = [
       { label: 'Source code', href: 'https://github.com/godzaryan/igi2-mef-viewer' },
       { label: 'Releases', href: 'https://github.com/godzaryan/igi2-mef-viewer/releases/tag/mef-viewer' },
     ],
-    image: '/images/project-mef.jpg',
+    image: '/images/project-mef.webp',
     pipeline: [
       {
         id: 'parser',
