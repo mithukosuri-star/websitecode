@@ -336,6 +336,16 @@ export function Projects() {
                 <img
                   src={project.image}
                   alt={`Illustration for ${project.title}`}
+                  onError={(e) => {
+                    // Graceful degradation: a project row can point at an image
+                    // that no longer exists (e.g. an asset renamed after the row
+                    // was saved). Show the club mark instead of a broken icon.
+                    const el = e.currentTarget;
+                    if (el.dataset.fallback) return;
+                    el.dataset.fallback = '1';
+                    el.src = '/logo.svg';
+                    el.className = 'absolute inset-0 h-full w-full object-contain p-16 opacity-20';
+                  }}
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-1000 hover:scale-[1.03]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-ink-2 via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-transparent lg:to-ink-2" />
