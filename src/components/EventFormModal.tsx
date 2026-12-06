@@ -264,8 +264,8 @@ export function EventBuiltInRegistrationModal({
     const trimmedName = name.trim();
     const trimmedEmail = email.trim().toLowerCase();
 
-    if (!trimmedName) {
-      setError('Please enter your full name.');
+    if (trimmedName.length < 2) {
+      setError('Please enter your full name (at least 2 characters).');
       return false;
     }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmedEmail)) {
