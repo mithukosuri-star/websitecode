@@ -132,7 +132,7 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] pointer-events-auto"
+      className="fixed inset-0 z-[100] overflow-x-hidden pointer-events-auto"
       role="status"
       aria-live="polite"
       aria-busy={phase === 'boot'}
@@ -194,7 +194,7 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
             </div>
 
             <div
-              className="min-h-[248px] font-mono-tech text-[11px] leading-[1.9] sm:text-[12.5px]"
+              className="min-h-[248px] font-mono-tech text-[10px] leading-[1.9] sm:text-[12.5px]"
               aria-hidden="true"
             >
               {renderedLines.map((line, idx) => (
