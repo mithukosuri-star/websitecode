@@ -64,6 +64,7 @@ function TeamPhoto({
             src={member.photoUrl!}
             alt={member.name}
             loading="lazy"
+            decoding="async"
             onError={() => setErrored(true)}
             className="h-full w-full object-cover grayscale contrast-115 brightness-85 transition-all duration-700 group-hover:scale-105 group-hover:grayscale-0 group-hover:brightness-100"
           />
@@ -352,19 +353,21 @@ export function Team() {
       id="team"
       className="relative border-b border-white/6 py-24 sm:py-32 lg:py-40"
     >
-      {/* Hidden image preloaders so broken external URLs fall back cleanly to monograms */}
-      <div className="hidden" aria-hidden="true">
-        {constellationNodes.map((n) =>
-          n.photoUrl ? (
-            <img
-              key={n.id}
-              src={n.photoUrl}
-              alt=""
-              onError={() => markPhotoFailed(n.photoUrl!)}
-            />
-          ) : null
-        )}
-      </div>
+      {/* Load portrait probes only as the team experience approaches the viewport. */}
+      {shouldMount3D && (
+        <div className="hidden" aria-hidden="true">
+          {constellationNodes.map((n) =>
+            n.photoUrl ? (
+              <img
+                key={n.id}
+                src={n.photoUrl}
+                alt=""
+                onError={() => markPhotoFailed(n.photoUrl!)}
+              />
+            ) : null
+          )}
+        </div>
+      )}
 
       {/* Atmospheric midnight-purple section glow */}
       <div
@@ -733,6 +736,8 @@ export function Team() {
                         <img
                           src={member.photoUrl!}
                           alt={member.name}
+                          loading="lazy"
+                          decoding="async"
                           onError={() => markPhotoFailed(member.photoUrl!)}
                           className="h-full w-full object-cover"
                         />
@@ -804,6 +809,8 @@ export function Team() {
                         <img
                           src={division.photoUrl!}
                           alt={division.name}
+                          loading="lazy"
+                          decoding="async"
                           onError={() => markPhotoFailed(division.photoUrl!)}
                           className="size-9 rounded-lg border border-white/15 object-cover"
                         />

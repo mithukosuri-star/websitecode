@@ -379,13 +379,25 @@ export function DomainCanvas({
     };
 
     const loop = () => {
-      rafId = requestAnimationFrame(loop);
-      if (!isActive) {
-        clock.getDelta();
-        return;
-      }
+      rafId = 0;
+      if (!isActive || document.hidden) return;
       renderFrame();
+      rafId = requestAnimationFrame(loop);
     };
+    const startLoop = () => {
+      if (!reduced && isActive && !document.hidden && rafId === 0) {
+        rafId = requestAnimationFrame(loop);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else {
+        startLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     if (reduced) {
       positions.set(targetRef.current);
@@ -397,15 +409,23 @@ export function DomainCanvas({
         renderFrame();
       };
     } else {
-      loop();
+      startLoop();
     }
 
     container.__setActive = (val: boolean) => {
       isActive = val;
+      if (val) startLoop();
+      else {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
     };
 
     return () => {
       cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      delete container.__setActive;
+      delete container.__renderOnce;
       ro.disconnect();
       container.removeEventListener('pointermove', onPointerMove);
       geometry.dispose();

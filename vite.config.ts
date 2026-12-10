@@ -69,8 +69,18 @@ export default defineConfig(async ({ mode, command }) => {
         ],
       },
       workbox: {
-        // Precache ONLY build-time static assets (js/css/html + the icons above).
-        globPatterns: ['**/*.{js,css,html}'],
+        // Precache the document shell and its eager entry dependencies only.
+        // Lazy 3D scenes, admin code, and other feature chunks are fetched only
+        // when used; they should not compete with mobile startup or updates.
+        globPatterns: [
+          'index.html',
+          'registerSW.js',
+          'assets/index-*.js',
+          'assets/index-*.css',
+          'assets/vendor-react-*.js',
+          'assets/vendor-motion-*.js',
+          'assets/vendor-supabase-*.js',
+        ],
         // No runtime caching whatsoever: Supabase (public views, admin data,
         // auth, RPCs) must never be cached by the service worker — those
         // responses are private/session-scoped. Keep this empty.
@@ -130,15 +140,6 @@ export default defineConfig(async ({ mode, command }) => {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return undefined;
-            if (
-              id.includes('/@react-three/') ||
-              id.includes('/three-stdlib/') ||
-              id.includes('/camera-controls/') ||
-              id.includes('/maath/')
-            ) {
-              return 'vendor-r3f';
-            }
-            if (id.includes('/three/')) return 'vendor-three';
             if (id.includes('/framer-motion/')) return 'vendor-motion';
             if (id.includes('/@supabase/')) return 'vendor-supabase';
             if (

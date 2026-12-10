@@ -20,10 +20,21 @@ export function Navbar({ active }: { active: string }) {
   const isJoinActive = active === 'join';
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
+    let frame = 0;
+    const updateScrolled = () => {
+      frame = 0;
+      const next = window.scrollY > 24;
+      setScrolled((current) => (current === next ? current : next));
+    };
+    const onScroll = () => {
+      if (frame === 0) frame = window.requestAnimationFrame(updateScrolled);
+    };
+    updateScrolled();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame !== 0) window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   useEffect(() => {

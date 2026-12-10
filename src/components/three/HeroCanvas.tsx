@@ -283,8 +283,10 @@ export function HeroCanvas({ className = '', scrollProgressRef }: HeroCanvasProp
     const onScroll = () => {
       fallbackScroll = Math.min(Math.max(window.scrollY / window.innerHeight, 0), 1.2);
     };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    if (!scrollProgressRef) {
+      onScroll();
+      window.addEventListener('scroll', onScroll, { passive: true });
+    }
 
     let camDist = 9;
     let groundY = 0.7;
@@ -369,30 +371,49 @@ export function HeroCanvas({ className = '', scrollProgressRef }: HeroCanvasProp
     };
 
     const loop = () => {
-      rafId = requestAnimationFrame(loop);
-      if (!isActive) {
-        clock.getDelta();
-        return;
-      }
+      rafId = 0;
+      if (!isActive || document.hidden) return;
       renderFrame();
+      rafId = requestAnimationFrame(loop);
     };
+    const startLoop = () => {
+      if (!reduced && isActive && !document.hidden && rafId === 0) {
+        rafId = requestAnimationFrame(loop);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else {
+        startLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     if (reduced) {
       elapsed = 3;
       renderFrame();
     } else {
-      loop();
+      startLoop();
     }
 
     container.__setActive = (val: boolean) => {
       isActive = val;
+      if (val) startLoop();
+      else {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
     };
 
     return () => {
       cancelAnimationFrame(rafId);
       ro.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('scroll', onScroll);
+      if (!scrollProgressRef) window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      delete container.__setActive;
       disposables.forEach((d) => d.dispose());
       envTex.dispose();
       renderer.dispose();

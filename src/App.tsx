@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, useScroll, useSpring } from 'framer-motion';
 import { SECTION_IDS } from './data/clubData';
 import { Preloader } from './components/Preloader';
@@ -19,10 +19,30 @@ import { InstallAppButton } from './components/InstallAppButton';
 import { GitHubSky } from '@/components/ui/git-hub-sky';
 import { usePublicEvents } from './lib/publicEvents';
 
+// These sections own their state and subscriptions. Keep section-index updates
+// from reconciling every large section in the page tree.
+const MemoPreloader = memo(Preloader);
+const MemoCursor = memo(Cursor);
+const MemoNavbar = memo(Navbar);
+const MemoHero = memo(Hero);
+const MemoAbout = memo(About);
+const MemoDomains = memo(Domains);
+const MemoEvents = memo(Events);
+const MemoProjects = memo(Projects);
+const MemoTeam = memo(Team);
+const MemoJoin = memo(Join);
+const MemoTerminalSection = memo(TerminalSection);
+const MemoContact = memo(Contact);
+const MemoFooter = memo(Footer);
+const MemoJoinClubModal = memo(JoinClubModal);
+const MemoInstallAppButton = memo(InstallAppButton);
+const MemoGitHubSky = memo(GitHubSky);
+
 function App() {
   const [ready, setReady] = useState(false);
   const [active, setActive] = useState<string>('home');
   const eventsState = usePublicEvents();
+  const completeLoading = useCallback(() => setReady(true), []);
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, { stiffness: 140, damping: 26, restDelta: 0.001 });
 
@@ -47,18 +67,18 @@ function App() {
 
   return (
     <div className="noise relative min-h-screen bg-ink text-white">
-      <GitHubSky variant="background" starCount={300} seed={42} />
+      <MemoGitHubSky variant="background" starCount={300} seed={42} />
 
-      {!ready && <Preloader onComplete={() => setReady(true)} />}
+      {!ready && <MemoPreloader onComplete={completeLoading} />}
 
       <motion.div
         style={{ scaleX: smoothProgress }}
         className="fixed inset-x-0 top-0 z-[60] h-[2px] origin-left bg-gradient-to-r from-violet via-violet-soft to-electric"
       />
 
-      <Cursor />
-      <Navbar active={active} />
-      {ready && <InstallAppButton />}
+      <MemoCursor />
+      <MemoNavbar active={active} />
+      {ready && <MemoInstallAppButton />}
 
       {/* Desktop section index rail */}
       <nav
@@ -97,19 +117,19 @@ function App() {
       </nav>
 
       <main className="relative z-10">
-        <Hero ready={ready} featuredEvent={eventsState.featuredEvent} />
-        <About />
-        <Domains />
-        <Events eventsState={eventsState} />
-        <Projects />
-        <Team />
-        <Join />
-        <TerminalSection />
-        <Contact />
+        <MemoHero ready={ready} featuredEvent={eventsState.featuredEvent} />
+        <MemoAbout />
+        <MemoDomains />
+        <MemoEvents eventsState={eventsState} />
+        <MemoProjects />
+        <MemoTeam />
+        <MemoJoin />
+        <MemoTerminalSection />
+        <MemoContact />
       </main>
 
-      <Footer />
-      <JoinClubModal />
+      <MemoFooter />
+      <MemoJoinClubModal />
     </div>
   );
 }

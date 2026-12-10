@@ -168,12 +168,15 @@ export function usePublicEvents(): PublicEventsState {
 
   const archiveCount = events.length - activeEvents.length;
 
-  return {
-    events,
-    activeEvents,
-    featuredEvent,
-    archiveCount,
-    loading,
-    reload: load,
-  };
+  return useMemo(
+    () => ({
+      events,
+      activeEvents,
+      featuredEvent,
+      archiveCount,
+      loading,
+      reload: load,
+    }),
+    [events, activeEvents, featuredEvent, archiveCount, loading, load]
+  );
 }
