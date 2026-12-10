@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { ArrowDown, ArrowUpRight, Sparkles } from 'lucide-react';
 import { HERO_DATA } from '../data/clubData';
@@ -6,7 +6,7 @@ import type { PublicEventItem } from '../lib/publicEvents';
 import { EASE_OUT_EXPO, useIsMobile, usePrefersReducedMotion, useWebGLAvailable } from '../lib/utils';
 import { WordReveal } from './ui/Reveal';
 import { Magnetic } from './ui/Magnetic';
-import { HeroCanvas } from './three/HeroCanvas';
+const HeroCanvas = lazy(() => import('./three/HeroCanvas').then((module) => ({ default: module.HeroCanvas })));
 
 function HeroFallback() {
   return (
@@ -91,7 +91,9 @@ export function Hero({
           {webglOk === false ? (
             <HeroFallback />
           ) : (
-            <HeroCanvas scrollProgressRef={scrollProgressRef} className="absolute inset-0 -z-10" />
+            <Suspense fallback={<HeroFallback />}>
+              <HeroCanvas scrollProgressRef={scrollProgressRef} className="absolute inset-0 -z-10" />
+            </Suspense>
           )}
           <div
             aria-hidden="true"

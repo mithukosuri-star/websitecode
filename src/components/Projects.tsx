@@ -162,7 +162,7 @@ function ProjectScrollShowcase({ project }: { project: ProjectItem }) {
           style={{ scale: s1, x: s1x, y: s1y, opacity: fadeOut, willChange: 'transform, opacity' }}
           className="pointer-events-none absolute top-[12%] left-[7%] h-[24%] w-[23%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
         >
-          <img src="/images/parallax-3d.jpg" alt="" className="h-full w-full object-cover opacity-80" />
+          <img src="/images/parallax-3d.jpg" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-80" />
           <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
           <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-violet-soft uppercase">
             OpenGL Mesh Buffer
@@ -174,7 +174,7 @@ function ProjectScrollShowcase({ project }: { project: ProjectItem }) {
           style={{ scale: s2, x: s2x, y: s2y, opacity: fadeOut, willChange: 'transform, opacity' }}
           className="pointer-events-none absolute top-[13%] right-[7%] h-[23%] w-[23%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
         >
-          <img src="/images/parallax-code.jpg" alt="" className="h-full w-full object-cover opacity-80" />
+          <img src="/images/parallax-code.jpg" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-80" />
           <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
           <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-terminal uppercase">
             Python 100% · Binary .mef
@@ -198,7 +198,7 @@ function ProjectScrollShowcase({ project }: { project: ProjectItem }) {
           style={{ scale: s4, x: s4x, y: s4y, opacity: fadeOut, willChange: 'transform, opacity' }}
           className="pointer-events-none absolute right-[8%] bottom-[10%] h-[23%] w-[22%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
         >
-          <img src="/images/parallax-uiux.webp" alt="" className="h-full w-full object-cover opacity-80" />
+          <img src="/images/parallax-uiux.webp" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-80" />
           <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
           <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-white/80 uppercase">
             3D Viewport Inspector
@@ -213,6 +213,8 @@ function ProjectScrollShowcase({ project }: { project: ProjectItem }) {
           <img
             src={project.image}
             alt={`Illustration for ${project.title}`}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/30 to-ink/25" />
@@ -339,6 +341,8 @@ export function Projects() {
                 <img
                   src={project.image}
                   alt={`Illustration for ${project.title}`}
+                  loading="lazy"
+                  decoding="async"
                   onError={(e) => {
                     // Graceful degradation: a project row can point at an image
                     // that no longer exists (e.g. an asset renamed after the row

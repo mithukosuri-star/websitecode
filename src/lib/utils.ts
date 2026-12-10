@@ -61,8 +61,8 @@ export function useWebGLAvailable(): boolean | null {
 
 export function useViewportActive(rootMargin = '200px') {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [active, setActive] = useState(true);
-  const intersectingRef = useRef(true);
+  const [active, setActive] = useState(false);
+  const intersectingRef = useRef(false);
 
   useEffect(() => {
     const el = containerRef.current;

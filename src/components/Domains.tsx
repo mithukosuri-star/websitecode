@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { motion, useMotionValueEvent, useScroll } from 'framer-motion';
 import { DOMAINS } from '../data/clubData';
-import { useWebGLAvailable, usePrefersReducedMotion } from '../lib/utils';
+import { useWebGLAvailable, usePrefersReducedMotion, useViewportActive } from '../lib/utils';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
-import { DomainCanvas } from './three/DomainCanvas';
+const DomainCanvas = lazy(() => import('./three/DomainCanvas').then((module) => ({ default: module.DomainCanvas })));
 
 export function Domains() {
   const webglOk = useWebGLAvailable();
@@ -11,6 +11,7 @@ export function Domains() {
   const [active, setActive] = useState(DOMAINS[0]);
   const [lockUntil, setLockUntil] = useState(0);
   const sectionRef = useRef<HTMLDivElement | null>(null);
+  const { containerRef: canvasViewportRef, active: canvasVisible } = useViewportActive('200px');
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -54,15 +55,17 @@ export function Domains() {
         <div className="mt-10 grid gap-10 lg:mt-16 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-6">
             <div className="sticky top-20 z-20 lg:top-28">
-              <div className="relative h-60 w-full overflow-hidden rounded-3xl border border-white/8 bg-[radial-gradient(70%_70%_at_50%_45%,rgba(155,109,255,0.16),rgba(7,6,11,0.94)_70%)] sm:h-80 lg:aspect-square lg:h-auto">
+              <div ref={canvasViewportRef} className="relative h-60 w-full overflow-hidden rounded-3xl border border-white/8 bg-[radial-gradient(70%_70%_at_50%_45%,rgba(155,109,255,0.16),rgba(7,6,11,0.94)_70%)] sm:h-80 lg:aspect-square lg:h-auto">
                 <div className="bg-dots pointer-events-none absolute inset-0 opacity-40 [mask-image:radial-gradient(60%_60%_at_50%_50%,black,transparent)]" />
                 {webglOk === false ? (
                   <div className="absolute inset-0 flex items-center justify-center">
                     <div className="animate-pulse-slow h-40 w-40 rounded-full border border-violet/40 bg-violet/10" />
                   </div>
-                ) : (
-                  <DomainCanvas shape={active.shape} className="absolute inset-0" />
-                )}
+                ) : canvasVisible ? (
+                  <Suspense fallback={<div className="absolute inset-0" aria-hidden="true" />}>
+                    <DomainCanvas shape={active.shape} className="absolute inset-0" />
+                  </Suspense>
+                ) : null}
                 <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-4 font-mono-tech text-[10px] tracking-[0.28em] text-white/45 uppercase sm:p-6">
                   <span>
                     Domain {active.index} / 0{DOMAINS.length}

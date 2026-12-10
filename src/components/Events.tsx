@@ -13,11 +13,7 @@ import {
 } from 'lucide-react';
 import { HALL_OF_FAME } from '../data/clubData';
 import { parseGoogleFormInput } from '../lib/googleForms';
-import {
-  usePublicEvents,
-  type PublicEventItem,
-  type PublicEventsState,
-} from '../lib/publicEvents';
+import type { PublicEventItem, PublicEventsState } from '../lib/publicEvents';
 import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
 import { EventBuiltInRegistrationModal, EventGoogleFormModal } from './EventFormModal';
 import { openJoinClubModal } from '../lib/joinModal';
@@ -104,9 +100,8 @@ function EventRegistrationActions({
   );
 }
 
-export function Events({ eventsState }: { eventsState?: PublicEventsState }) {
-  const internalState = usePublicEvents();
-  const { events, activeEvents, archiveCount, loading } = eventsState ?? internalState;
+export function Events({ eventsState }: { eventsState: PublicEventsState }) {
+  const { events, activeEvents, archiveCount, loading } = eventsState;
 
   const reduced = usePrefersReducedMotion();
   const sectionRef = useRef<HTMLDivElement | null>(null);
@@ -500,6 +495,7 @@ export function Events({ eventsState }: { eventsState?: PublicEventsState }) {
                           src={ev.posterUrl}
                           alt={`Poster for ${ev.title}`}
                           loading="lazy"
+                          decoding="async"
                           className="max-h-[320px] w-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
                         />
                       </div>
