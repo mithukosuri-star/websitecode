@@ -59,6 +59,10 @@ Deploy the function:
 supabase functions deploy public-submit --no-verify-jwt
 ```
 
+## Personal-data retention
+
+See [`supabase/DATA_RETENTION.md`](./DATA_RETENTION.md) for proposed retention targets and a manual, reviewed purge runbook. It is intentionally not automated; confirm the schedule with the club's data owner and check backup/hold requirements before any deletion.
+
 ## Migrations
 
 Apply `supabase/migrations/` in timestamp order against a **staging/disposable** project first. `20261204120000_security_hardening.sql` is idempotent and reconciles both fresh databases and projects that already applied `20261204090000`.

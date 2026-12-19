@@ -21,6 +21,8 @@ do $$
 declare
   member_row jsonb;
   reg_id uuid;
+  view_name text;
+  write_column text;
 begin
   if public.is_admin() then raise exception 'anon is admin'; end if;
 
@@ -59,6 +61,36 @@ begin
   if not exists (select 1 from public.public_projects where id = 'aaa00000-0000-4000-8000-000000000004') then
     raise exception 'public_projects unreadable by anon';
   end if;
+
+  -- Public views are owner-executed, so anon/authenticated must have SELECT only.
+  -- Exercise UPDATE, DELETE, and INSERT on every view; all statements are denied
+  -- before row-level effects (WHERE false on UPDATE/DELETE, rolled back fixtures).
+  for view_name, write_column in
+    select * from (values
+      ('public_members', 'name'),
+      ('public_events', 'title'),
+      ('public_projects', 'title')
+    ) as v(view_name, write_column)
+  loop
+    begin
+      execute format('update public.%I set %I = %I where false', view_name, write_column, write_column);
+      raise exception 'anon can UPDATE public.%', view_name;
+    exception when insufficient_privilege then null; end;
+
+    begin
+      execute format('delete from public.%I where false', view_name);
+      raise exception 'anon can DELETE public.%', view_name;
+    exception when insufficient_privilege then null; end;
+
+    begin
+      execute format('insert into public.%I (%I) values (%L)', view_name, write_column, 'forbidden');
+      raise exception 'anon can INSERT public.%', view_name;
+    exception when insufficient_privilege then null; end;
+  end loop;
+  begin
+    perform public.is_safe_project_links('[]'::jsonb);
+    raise exception 'anon can execute is_safe_project_links';
+  exception when insufficient_privilege then null; end;
 
   -- Direct table writes are revoked; anon must use the validated RPCs.
   begin
@@ -138,6 +170,9 @@ end $$;
 reset role;
 
 do $$
+declare
+  view_name text;
+  write_column text;
 begin
   if (select count(*) from public.contact_messages where handle = 'bot@example.test') <> 0 then
     raise exception 'honeypot contact message was stored';
@@ -159,6 +194,34 @@ begin
   if exists (select 1 from public.contact_messages) then raise exception 'non-admin read contact_messages'; end if;
   if exists (select 1 from public.join_applications) then raise exception 'non-admin read join_applications'; end if;
   if exists (select 1 from public.members) then raise exception 'non-admin read private members table'; end if;
+
+  -- Authenticated non-admins also receive SELECT-only access to public views.
+  for view_name, write_column in
+    select * from (values
+      ('public_members', 'name'),
+      ('public_events', 'title'),
+      ('public_projects', 'title')
+    ) as v(view_name, write_column)
+  loop
+    begin
+      execute format('update public.%I set %I = %I where false', view_name, write_column, write_column);
+      raise exception 'authenticated can UPDATE public.%', view_name;
+    exception when insufficient_privilege then null; end;
+
+    begin
+      execute format('delete from public.%I where false', view_name);
+      raise exception 'authenticated can DELETE public.%', view_name;
+    exception when insufficient_privilege then null; end;
+
+    begin
+      execute format('insert into public.%I (%I) values (%L)', view_name, write_column, 'forbidden');
+      raise exception 'authenticated can INSERT public.%', view_name;
+    exception when insufficient_privilege then null; end;
+  end loop;
+  begin
+    perform public.is_safe_project_links('[]'::jsonb);
+    raise exception 'authenticated can execute is_safe_project_links';
+  exception when insufficient_privilege then null; end;
 end $$;
 
 reset role;

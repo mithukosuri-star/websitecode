@@ -106,8 +106,9 @@ test('production CSP disallows inline scripts/eval while dev CSP allows Vite pre
   const prod = buildCsp({ dev: false });
   assert.match(prod, /script-src 'self';/);
   assert.doesNotMatch(prod, /unsafe-eval/);
-  assert.doesNotMatch(prod, /frame-ancestors/);
+  assert.match(prod, /frame-ancestors 'self'/);
   const dev = buildCsp({ dev: true });
   assert.match(dev, /script-src 'self' 'unsafe-inline'/);
+  assert.doesNotMatch(dev, /frame-ancestors/);
   assert.match(dev, /ws: wss:/);
 });
