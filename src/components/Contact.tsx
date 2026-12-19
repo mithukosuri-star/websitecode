@@ -5,6 +5,7 @@ import { CLUB } from '../data/clubData';
 import { isSupabaseConfigured, publicFormError } from '../lib/supabase';
 import { submitContactMessage } from '../lib/publicApi';
 import { usePrefersReducedMotion } from '../lib/utils';
+import TurnstileWidget from './ui/TurnstileWidget';
 import { Eyebrow, Reveal, WordReveal } from './ui/Reveal';
 import DartSendButton, {
   type DartSendButtonHandle,
@@ -19,6 +20,8 @@ export function Contact() {
   const [website, setWebsite] = useState(''); // honeypot
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const dartRef = useRef<DartSendButtonHandle>(null);
   const reducedMotion = usePrefersReducedMotion();
   const dartSentRef = useRef(false);
@@ -48,7 +51,7 @@ export function Contact() {
     if (!isSupabaseConfigured) { setFeedback('The inbox is unavailable. Please email us instead.'); return false; }
     setSending(true);
     try {
-      const { error } = await submitContactMessage({ name, handle, message, website });
+      const { error } = await submitContactMessage({ name, handle, message, website, turnstileToken });
       if (error) {
         setFeedback(publicFormError(error, 'Could not send your message. Please try again or email us.'));
         return false;
@@ -60,6 +63,8 @@ export function Contact() {
       return false;
     } finally {
       setSending(false);
+      setTurnstileToken('');
+      setTurnstileResetKey((key) => key + 1);
     }
   };
 
@@ -213,6 +218,7 @@ export function Contact() {
                     className="mt-2 w-full resize-none rounded-xl border border-white/10 bg-ink px-4 py-3 text-sm text-white placeholder:text-white/25 focus:border-violet/60 focus:outline-none"
                   />
                 </div>
+                <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileResetKey} />
                 {feedback && <p role="status" className="text-sm text-white">{feedback}</p>}
                 <div className="flex justify-center pt-2">
                   <DartSendButton

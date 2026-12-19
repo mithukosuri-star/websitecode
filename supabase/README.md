@@ -29,7 +29,7 @@ Applied in `20261204120000_security_hardening.sql`:
 1. Origin allowlist (`https://coderclub-bbit.vercel.app`, localhost dev, Arena preview hosts; override/extend via `ALLOWED_ORIGINS` comma-separated secret).
 2. 16 KB body cap + per-action field allowlist.
 3. Per-IP sliding window: 10 requests / 10 minutes per IP.
-4. Optional Cloudflare Turnstile verification: set the `TURNSTILE_SECRET_KEY` Edge Function secret and pass `turnstileToken` from the client. Without it, IP + SQL hashed rate limits and honeypots remain active.
+4. Optional Cloudflare Turnstile verification: configure the public `VITE_TURNSTILE_SITE_KEY` in the Vite/Vercel build and the matching `TURNSTILE_SECRET_KEY` in Supabase Edge Function secrets together. The three public forms render Turnstile, send its single-use token, and the Edge Function checks success, action, and hostname. Do not set only one half: with no server secret, no challenge is enforced; with only a server secret, submissions without a token are rejected. Without Turnstile, IP + SQL hashed rate limits and honeypots remain active.
 5. Forwards using the **caller's public `apikey` only** — it never reads or uses `SUPABASE_SERVICE_ROLE_KEY`.
 
 Even if an attacker calls PostgREST directly and skips the Edge Function, direct table INSERTs are revoked and the SQL RPCs independently enforce validation, dedupe, capacity, and hashed fixed-window rate limits (`submission_rate_limits` stores only SHA-256 hashes, no plaintext emails/IPs).

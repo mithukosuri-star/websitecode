@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { publicFormError } from '../lib/supabase';
 import { submitEventRegistration } from '../lib/publicApi';
+import TurnstileWidget from './ui/TurnstileWidget';
 import { parseGoogleFormInput } from '../lib/googleForms';
 import type { PublicEventItem } from '../lib/publicEvents';
 import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
@@ -231,6 +232,8 @@ export function EventBuiltInRegistrationModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittedForId, setSubmittedForId] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const reducedMotion = usePrefersReducedMotion();
   const dartRef = useRef<DartSendButtonHandle>(null);
   /* Set when the dart reaches "sent"; the success panel swaps in as the
@@ -285,6 +288,7 @@ export function EventBuiltInRegistrationModal({
         year,
         notes,
         website,
+        turnstileToken,
       });
 
       if (insertErr) {
@@ -298,6 +302,8 @@ export function EventBuiltInRegistrationModal({
       return false;
     } finally {
       setSubmitting(false);
+      setTurnstileToken('');
+      setTurnstileResetKey((key) => key + 1);
     }
   }
 
@@ -389,6 +395,8 @@ export function EventBuiltInRegistrationModal({
                   className="hidden"
                   aria-hidden="true"
                 />
+
+                <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileResetKey} />
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block">

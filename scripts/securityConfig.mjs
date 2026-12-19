@@ -7,6 +7,7 @@ export const ALLOWED_PUBLIC_ENV_KEYS = new Set([
   'VITE_SUPABASE_URL',
   'VITE_SUPABASE_ANON_KEY',
   'VITE_SUPABASE_PUBLISHABLE_KEY',
+  'VITE_TURNSTILE_SITE_KEY',
 ]);
 
 const SECRET_ENV_NAME =
@@ -111,15 +112,15 @@ export function buildCsp({ dev = false } = {}) {
   const directives = [
     "default-src 'self'",
     dev
-      ? "script-src 'self' 'unsafe-inline'"
-      : "script-src 'self'",
+      ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com"
+      : "script-src 'self' https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: blob: https:",
     "font-src 'self' https://fonts.gstatic.com data:",
-    `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.supabase.in wss://*.supabase.in${
+    `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.supabase.in wss://*.supabase.in https://challenges.cloudflare.com${
       dev ? ' ws: wss: http://localhost:* http://127.0.0.1:*' : ''
     }`,
-    "frame-src https://docs.google.com",
+    "frame-src https://docs.google.com https://challenges.cloudflare.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self' https://docs.google.com",

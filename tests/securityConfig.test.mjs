@@ -24,6 +24,7 @@ test('accepts allowlisted public Supabase config (anon JWT or publishable key)',
     assertPublicEnvIsSafe({
       VITE_SUPABASE_URL: 'https://example.supabase.co',
       VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_abcdefghijklmnopqrstuvwxyz',
+      VITE_TURNSTILE_SITE_KEY: '0x4AAAAAAAsampleSiteKey',
     })
   );
 });
@@ -104,9 +105,11 @@ test('stripPlatformPublicEnv removes VITE_VERCEL_* before Vite resolves import.m
 
 test('production CSP disallows inline scripts/eval while dev CSP allows Vite preamble + HMR', () => {
   const prod = buildCsp({ dev: false });
-  assert.match(prod, /script-src 'self';/);
+  assert.match(prod, /script-src 'self' https:\/\/challenges\.cloudflare\.com/);
   assert.doesNotMatch(prod, /unsafe-eval/);
   assert.match(prod, /frame-ancestors 'self'/);
+  assert.match(prod, /script-src 'self' https:\/\/challenges\.cloudflare\.com/);
+  assert.match(prod, /frame-src https:\/\/docs\.google\.com https:\/\/challenges\.cloudflare\.com/);
   const dev = buildCsp({ dev: true });
   assert.match(dev, /script-src 'self' 'unsafe-inline'/);
   assert.doesNotMatch(dev, /frame-ancestors/);
