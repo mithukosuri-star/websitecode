@@ -69,6 +69,8 @@ export interface ContactSubmission {
   message: string;
   /** Honeypot — must stay empty for real visitors. */
   website?: string;
+  /** Single-use Cloudflare Turnstile token, when enabled for this deployment. */
+  turnstileToken?: string;
 }
 
 interface EdgeErrorShape {
@@ -85,11 +87,16 @@ async function submitPublic(
   action: 'contact' | 'join' | 'event',
   payload: Record<string, string>,
   rpcName: 'submit_contact_message' | 'submit_join_application' | 'register_for_event',
-  rpcArgs: Record<string, string>
+  rpcArgs: Record<string, string>,
+  turnstileToken?: string
 ): Promise<{ error: unknown | null }> {
   try {
     const invoke = supabase.functions.invoke('public-submit', {
-      body: { action, payload },
+      body: {
+        action,
+        payload,
+        ...(turnstileToken ? { turnstileToken } : {}),
+      },
     });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
@@ -142,7 +149,7 @@ export async function submitContactMessage(input: ContactSubmission): Promise<{ 
     p_handle: payload.handle,
     p_message: payload.message,
     p_website: payload.website,
-  });
+  }, input.turnstileToken);
 }
 
 export interface JoinSubmission {
@@ -156,6 +163,7 @@ export interface JoinSubmission {
   motivation: string;
   archetype: string;
   website?: string;
+  turnstileToken?: string;
 }
 
 export async function submitJoinApplication(input: JoinSubmission): Promise<{ error: unknown | null }> {
@@ -182,7 +190,7 @@ export async function submitJoinApplication(input: JoinSubmission): Promise<{ er
     p_motivation: payload.motivation,
     p_archetype: payload.archetype,
     p_website: payload.website,
-  });
+  }, input.turnstileToken);
 }
 
 export interface EventRegistrationSubmission {
@@ -195,6 +203,7 @@ export interface EventRegistrationSubmission {
   year: string;
   notes: string;
   website?: string;
+  turnstileToken?: string;
 }
 
 export async function submitEventRegistration(
@@ -221,5 +230,5 @@ export async function submitEventRegistration(
     p_year: payload.year,
     p_notes: payload.notes,
     p_website: payload.website,
-  });
+  }, input.turnstileToken);
 }

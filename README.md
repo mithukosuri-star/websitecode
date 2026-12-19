@@ -15,7 +15,7 @@ npm run dev
 
 Visit the URL printed by Vite; the dashboard is at `/admin`. Without Supabase configuration, database-backed sections and forms are unavailable.
 
-**Only three public variables are allowlisted:** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_SUPABASE_PUBLISHABLE_KEY`. All `VITE_` values are shipped to browsers: **never put a service-role key, `sb_secret_` key, password or other secret there**. The build refuses unknown `VITE_*` vars, `NEXT_PUBLIC_*` vars, and privileged Supabase keys, and `npm run verify:bundle` scans `dist/` after every build.
+**Only four public variables are allowlisted:** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and the optional public `VITE_TURNSTILE_SITE_KEY`. Set the Turnstile site key only together with its matching server-side `TURNSTILE_SECRET_KEY`. All `VITE_` values are shipped to browsers: **never put a service-role key, `sb_secret_` key, password or other secret there**. The build refuses unknown `VITE_*` vars, `NEXT_PUBLIC_*` vars, and privileged Supabase keys, and `npm run verify:bundle` scans `dist/` after every build.
 
 ```sh
 npm run lint

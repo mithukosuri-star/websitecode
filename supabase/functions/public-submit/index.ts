@@ -164,7 +164,7 @@ const ACTIONS = {
 
 type ActionName = keyof typeof ACTIONS;
 
-async function verifyTurnstile(token: string, ip: string, secret: string): Promise<boolean> {
+async function verifyTurnstile(token: string, ip: string, secret: string, origin: string): Promise<boolean> {
   try {
     const body = new URLSearchParams({ secret, response: token });
     if (ip !== 'unknown') body.set('remoteip', ip);
@@ -175,8 +175,13 @@ async function verifyTurnstile(token: string, ip: string, secret: string): Promi
       signal: AbortSignal.timeout(6_000),
     });
     if (!res.ok) return false;
-    const data = (await res.json()) as { success?: boolean };
-    return data.success === true;
+    const data = (await res.json()) as { success?: boolean; hostname?: string; action?: string };
+    const expectedHostname = new URL(origin).hostname.toLowerCase();
+    return (
+      data.success === true &&
+      data.action === 'public-form' &&
+      data.hostname?.toLowerCase() === expectedHostname
+    );
   } catch {
     return false;
   }
@@ -586,7 +591,7 @@ Deno.serve(async (req: Request) => {
   const turnstileSecret = Deno.env.get('TURNSTILE_SECRET_KEY');
   if (turnstileSecret) {
     const token = str(parsed.turnstileToken, 2048);
-    if (!token || !(await verifyTurnstile(token, ip, turnstileSecret))) {
+    if (!token || !(await verifyTurnstile(token, ip, turnstileSecret, origin))) {
       return jsonResponse(400, { error: 'Bot verification failed. Please refresh and try again.' }, origin);
     }
   }

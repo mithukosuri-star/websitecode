@@ -4,6 +4,7 @@ import { ArrowUpRight, CheckCircle2, Sparkles, X } from 'lucide-react';
 import { CLUB } from '../data/clubData';
 import { isSupabaseConfigured, publicFormError } from '../lib/supabase';
 import { submitJoinApplication } from '../lib/publicApi';
+import TurnstileWidget from './ui/TurnstileWidget';
 import { JOIN_MODAL_EVENT, type OpenJoinModalPayload } from '../lib/joinModal';
 import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
 import { useDialogFocus } from '../lib/useDialogFocus';
@@ -40,6 +41,8 @@ export function JoinClubModal() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const reducedMotion = usePrefersReducedMotion();
   const dartRef = useRef<DartSendButtonHandle>(null);
   /* Set when the dart reaches "sent"; the success panel swaps in as the
@@ -127,6 +130,7 @@ export function JoinClubModal() {
         motivation,
         archetype,
         website,
+        turnstileToken,
       });
 
       if (insertErr) {
@@ -140,6 +144,8 @@ export function JoinClubModal() {
       return false;
     } finally {
       setSubmitting(false);
+      setTurnstileToken('');
+      setTurnstileResetKey((key) => key + 1);
     }
   }
 
@@ -249,6 +255,8 @@ export function JoinClubModal() {
                     className="hidden"
                     aria-hidden="true"
                   />
+
+                  <TurnstileWidget onToken={setTurnstileToken} resetKey={turnstileResetKey} />
 
                   {archetype && (
                     <div className="flex items-center justify-between rounded-xl border border-violet/30 bg-violet/10 px-3.5 py-2">
