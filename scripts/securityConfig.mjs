@@ -105,7 +105,7 @@ export function assertPublicEnvIsSafe(env, sourceLabel = 'environment') {
  *  - Google Fonts (fonts.googleapis.com / fonts.gstatic.com)
  *  - Supabase REST / Realtime / Storage (*.supabase.co, *.supabase.in)
  *  - Embedded Google Forms (frame-src https://docs.google.com)
- *  - Arena sandboxed iframe preview (frame-ancestors intentionally unrestricted)
+ *  - Production framing protection (frame-ancestors 'self'; dev stays embeddable)
  */
 export function buildCsp({ dev = false } = {}) {
   const directives = [
@@ -125,7 +125,10 @@ export function buildCsp({ dev = false } = {}) {
     "form-action 'self' https://docs.google.com",
     'block-all-mixed-content',
   ];
-  if (!dev) directives.push('upgrade-insecure-requests');
+  if (!dev) {
+    directives.push("frame-ancestors 'self'");
+    directives.push('upgrade-insecure-requests');
+  }
   return directives.join('; ');
 }
 
