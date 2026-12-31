@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion, useInView, type HTMLMotionProps } from 'framer-motion';
-import { EASE_OUT_EXPO, cn, usePrefersReducedMotion } from '../../lib/utils';
+import { EASE_OUT_EXPO, cn, useCoarsePointer, usePrefersReducedMotion } from '../../lib/utils';
 
 interface RevealProps extends HTMLMotionProps<'div'> {
   children: ReactNode;
@@ -21,6 +21,10 @@ export function Reveal({
   ...rest
 }: RevealProps) {
   const reduced = usePrefersReducedMotion();
+  // Animating `filter: blur()` is a main-thread paint on every frame. On touch
+  // hardware the same entrance reads identically without it, so it is dropped
+  // there and kept everywhere else.
+  const coarse = useCoarsePointer();
 
   if (reduced) {
     return <div className={className}>{children}</div>;
@@ -28,7 +32,7 @@ export function Reveal({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y, filter: blur ? 'blur(5px)' : 'blur(0px)' }}
+      initial={{ opacity: 0, y, filter: blur && !coarse ? 'blur(5px)' : 'blur(0px)' }}
       whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
       viewport={{ once, margin: '-80px' }}
       transition={{ duration: 0.8, delay, ease: EASE_OUT_EXPO }}
@@ -55,6 +59,7 @@ export function StaggerCard({
   ...rest
 }: StaggerCardProps) {
   const reduced = usePrefersReducedMotion();
+  const coarse = useCoarsePointer();
   const delay = (index % columns) * 0.075 + Math.floor(index / columns) * 0.05;
 
   if (reduced) {
@@ -63,8 +68,14 @@ export function StaggerCard({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 28, scale: 0.97, filter: 'blur(4px)' }}
-      whileInView={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+      initial={
+        coarse
+          ? { opacity: 0, y: 28, scale: 0.97 }
+          : { opacity: 0, y: 28, scale: 0.97, filter: 'blur(4px)' }
+      }
+      whileInView={
+        coarse ? { opacity: 1, y: 0, scale: 1 } : { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }
+      }
       viewport={{ once: true, margin: '-60px' }}
       transition={{ duration: 0.8, delay, ease: EASE_OUT_EXPO }}
       style={{ willChange: 'transform, opacity' }}

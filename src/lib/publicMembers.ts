@@ -6,9 +6,11 @@ import {
   FACULTY_MENTORS,
   LEADERSHIP,
 } from '../data/clubData';
-import { isSupabaseConfigured, mediaUrl } from './supabase';
+// Config-only eager import: the Supabase client chunk is loaded lazily with the
+// roster request so it never sits on the critical path of the homepage.
+import { isSupabaseConfigured, mediaUrl } from './supabaseConfig';
 import type { MemberGroup } from '../admin/lib/types';
-import { fetchPublicMembers, type PublicMemberRow } from './publicApi';
+import type { PublicMemberRow } from './publicApi';
 import { safeDomToken, safeExternalUrl, safeImageUrl } from './safeUrl';
 
 export interface PublicConstellationNode {
@@ -241,6 +243,7 @@ export function usePublicMembers(): PublicMembersState {
   const load = useCallback(async () => {
     if (!isSupabaseConfigured) return;
     try {
+      const { fetchPublicMembers } = await import('./publicApi');
       const { data, error: err } = await fetchPublicMembers();
       if (!err) {
         setRows(data);

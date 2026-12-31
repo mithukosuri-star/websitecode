@@ -4,8 +4,7 @@ import { ArrowUpRight, Calendar, CheckCircle2, CodeXml, Copy, Users } from 'luci
 import { useState } from 'react';
 import type { ProjectItem } from '../data/clubData';
 import type { Project } from '../admin/lib/types';
-import { isSupabaseConfigured, mediaUrl } from '../lib/supabase';
-import { fetchPublicProjects } from '../lib/publicApi';
+import { isSupabaseConfigured, mediaUrl } from '../lib/supabaseConfig';
 import { safeExternalUrl, safeImageUrl } from '../lib/safeUrl';
 import { useIsMobile, usePrefersReducedMotion } from '../lib/utils';
 import { openJoinClubModal } from '../lib/joinModal';
@@ -162,7 +161,25 @@ function ProjectScrollShowcase({ project }: { project: ProjectItem }) {
           style={{ scale: s1, x: s1x, y: s1y, opacity: fadeOut, willChange: 'transform, opacity' }}
           className="pointer-events-none absolute top-[12%] left-[7%] h-[24%] w-[23%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
         >
-          <img src="/images/parallax-3d.jpg" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-80" />
+          <picture className="contents">
+              <source
+                type="image/avif"
+                srcSet="/images/parallax-3d-480.avif 480w, /images/parallax-3d-960.avif 960w"
+                sizes="(max-width: 640px) 45vw, 23vw"
+              />
+              <source
+                type="image/webp"
+                srcSet="/images/parallax-3d-480.webp 480w, /images/parallax-3d-960.webp 960w"
+                sizes="(max-width: 640px) 45vw, 23vw"
+              />
+              <img
+                src="/images/parallax-3d.jpg"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover opacity-80"
+              />
+            </picture>
           <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
           <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-violet-soft uppercase">
             OpenGL Mesh Buffer
@@ -174,7 +191,25 @@ function ProjectScrollShowcase({ project }: { project: ProjectItem }) {
           style={{ scale: s2, x: s2x, y: s2y, opacity: fadeOut, willChange: 'transform, opacity' }}
           className="pointer-events-none absolute top-[13%] right-[7%] h-[23%] w-[23%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
         >
-          <img src="/images/parallax-code.jpg" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-80" />
+          <picture className="contents">
+              <source
+                type="image/avif"
+                srcSet="/images/parallax-code-480.avif 480w, /images/parallax-code-960.avif 960w"
+                sizes="(max-width: 640px) 45vw, 23vw"
+              />
+              <source
+                type="image/webp"
+                srcSet="/images/parallax-code-480.webp 480w, /images/parallax-code-960.webp 960w"
+                sizes="(max-width: 640px) 45vw, 23vw"
+              />
+              <img
+                src="/images/parallax-code.jpg"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover opacity-80"
+              />
+            </picture>
           <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
           <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-terminal uppercase">
             Python 100% · Binary .mef
@@ -198,7 +233,25 @@ function ProjectScrollShowcase({ project }: { project: ProjectItem }) {
           style={{ scale: s4, x: s4x, y: s4y, opacity: fadeOut, willChange: 'transform, opacity' }}
           className="pointer-events-none absolute right-[8%] bottom-[10%] h-[23%] w-[22%] overflow-hidden rounded-2xl border border-white/12 bg-ink"
         >
-          <img src="/images/parallax-uiux.webp" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-80" />
+          <picture className="contents">
+              <source
+                type="image/avif"
+                srcSet="/images/parallax-uiux-480.avif 480w, /images/parallax-uiux-960.avif 960w"
+                sizes="(max-width: 640px) 45vw, 23vw"
+              />
+              <source
+                type="image/webp"
+                srcSet="/images/parallax-uiux-480.webp 480w, /images/parallax-uiux-960.webp 960w"
+                sizes="(max-width: 640px) 45vw, 23vw"
+              />
+              <img
+                src="/images/parallax-uiux.webp"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover opacity-80"
+              />
+            </picture>
           <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
           <span className="absolute bottom-2.5 left-3 font-mono-tech text-[9.5px] tracking-[0.2em] text-white/80 uppercase">
             3D Viewport Inspector
@@ -210,13 +263,35 @@ function ProjectScrollShowcase({ project }: { project: ProjectItem }) {
           style={{ scale, borderRadius: radius, willChange: 'transform, border-radius' }}
           className="relative h-full w-full overflow-hidden border border-white/12 shadow-[0_30px_90px_rgba(0,0,0,0.75)]"
         >
-          <img
-            src={project.image}
-            alt={`Illustration for ${project.title}`}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover"
-          />
+          {project.image === '/images/project-mef.webp' ? (
+            <picture className="contents">
+              <source
+                type="image/avif"
+                srcSet="/images/project-mef-640.avif 640w, /images/project-mef-960.avif 960w, /images/project-mef-1376.avif 1376w"
+                sizes="100vw"
+              />
+              <source
+                type="image/webp"
+                srcSet="/images/project-mef-640.webp 640w, /images/project-mef-960.webp 960w, /images/project-mef-1376.webp 1376w"
+                sizes="100vw"
+              />
+              <img
+                src="/images/project-mef.webp"
+                alt={`Illustration for ${project.title}`}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
+            </picture>
+          ) : (
+            <img
+              src={project.image}
+              alt={`Illustration for ${project.title}`}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover"
+            />
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/30 to-ink/25" />
 
           <div className="absolute top-24 left-6 flex items-center gap-2 sm:left-12">
@@ -261,6 +336,7 @@ export function Projects() {
   const load = useCallback(async () => {
     if (!isSupabaseConfigured) return;
     try {
+      const { fetchPublicProjects } = await import('../lib/publicApi');
       const { data, error: err } = await fetchPublicProjects();
       if (err) setError('Unable to load projects. Please try again later.');
       else { setProjects(data); setError(null); }

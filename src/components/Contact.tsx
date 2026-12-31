@@ -2,8 +2,7 @@ import { useRef, useState, type CSSProperties } from 'react';
 import { Check, Copy, Globe, MapPin } from 'lucide-react';
 import { ArrowUpRight } from 'lucide-react';
 import { CLUB } from '../data/clubData';
-import { isSupabaseConfigured, publicFormError } from '../lib/supabase';
-import { submitContactMessage } from '../lib/publicApi';
+import { isSupabaseConfigured, publicFormError } from '../lib/supabaseConfig';
 import { usePrefersReducedMotion } from '../lib/utils';
 import TurnstileWidget from './ui/TurnstileWidget';
 import { Eyebrow, Reveal, WordReveal } from './ui/Reveal';
@@ -51,6 +50,7 @@ export function Contact() {
     if (!isSupabaseConfigured) { setFeedback('The inbox is unavailable. Please email us instead.'); return false; }
     setSending(true);
     try {
+      const { submitContactMessage } = await import('../lib/publicApi');
       const { error } = await submitContactMessage({ name, handle, message, website, turnstileToken });
       if (error) {
         setFeedback(publicFormError(error, 'Could not send your message. Please try again or email us.'));

@@ -45,10 +45,13 @@ export function Join() {
           style={reduced ? undefined : { y: bgY, scale: 1.12, willChange: 'transform' }}
           className="h-full w-full bg-cover bg-center"
         >
-          <div
-            className="h-full w-full bg-cover bg-center"
-            style={{ backgroundImage: "url('/images/join-portal.webp')" }}
-          />
+          {/*
+            The portal backdrop used to be an inline `backgroundImage` url, which
+            made every phone download the full 1376x768 asset. The `.join-portal-bg`
+            class picks a 640w AVIF/WebP on small screens and the large one only on
+            wide viewports. Purely a delivery change — same image, same crop.
+          */}
+          <div className="join-portal-bg h-full w-full bg-cover bg-center" />
         </motion.div>
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/88 to-ink/60" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-ink/75" />

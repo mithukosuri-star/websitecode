@@ -15,8 +15,8 @@ const BOOT_LINES = [
 ];
 
 const TOTAL_CHARS = BOOT_LINES.reduce((acc, l) => acc + l.text.length + 1, 0);
-const CHARS_PER_SEC = 900;
-const LINE_PAUSE_SEC = 0.012;
+const CHARS_PER_SEC = 1350;
+const LINE_PAUSE_SEC = 0.008;
 const SHUTTER_COUNT = 3;
 
 const TONE_CLASS = {
@@ -25,16 +25,31 @@ const TONE_CLASS = {
   accent: 'text-violet-soft',
 };
 
-export function Preloader({ onComplete }: { onComplete: () => void }) {
+export function Preloader({
+  onComplete,
+  onReveal,
+}: {
+  /** Fired once the overlay has fully left the screen (safe to unmount). */
+  onComplete: () => void;
+  /**
+   * Fired the moment the shutter wipe starts. The page content behind the
+   * overlay is already painted at that point, so the hero reveal can run *under*
+   * the wipe instead of waiting for it: same choreography, ~0.5 s less before
+   * the largest contentful paint becomes visible.
+   */
+  onReveal?: () => void;
+}) {
   const reduced = usePrefersReducedMotion();
   const [phase, setPhase] = useState<'boot' | 'ready' | 'exit'>('boot');
   const [charsTyped, setCharsTyped] = useState(reduced ? TOTAL_CHARS : 0);
   const doneRef = useRef(false);
   const cbRef = useRef(onComplete);
+  const revealRef = useRef(onReveal);
 
   useEffect(() => {
     cbRef.current = onComplete;
-  }, [onComplete]);
+    revealRef.current = onReveal;
+  }, [onComplete, onReveal]);
 
   const lineStops = useMemo(() => BOOT_LINES.map((_, i) =>
     BOOT_LINES.slice(0, i + 1).reduce((total, line) => total + line.text.length + 1, 0)), []);
@@ -43,6 +58,7 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
     if (!doneRef.current) {
       doneRef.current = true;
       setPhase('exit');
+      revealRef.current?.();
     }
   }, []);
 
@@ -87,13 +103,13 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
 
   useEffect(() => {
     if (phase !== 'ready') return;
-    const id = window.setTimeout(triggerExit, reduced ? 220 : 320);
+    const id = window.setTimeout(triggerExit, reduced ? 120 : 140);
     return () => window.clearTimeout(id);
   }, [phase, reduced, triggerExit]);
 
   useEffect(() => {
     if (phase !== 'exit') return;
-    const id = window.setTimeout(() => cbRef.current(), reduced ? 300 : 620);
+    const id = window.setTimeout(() => cbRef.current(), reduced ? 240 : 460);
     return () => window.clearTimeout(id);
   }, [phase, reduced]);
 

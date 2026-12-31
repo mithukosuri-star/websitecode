@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { ArrowDown, ArrowUpRight, Sparkles } from 'lucide-react';
 import { HERO_DATA } from '../data/clubData';
@@ -32,6 +32,12 @@ export function Hero({
 
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const scrollProgressRef = useRef(0);
+  // The WebGL hero pulls the three.js chunk (~187 kB gzip). It is mounted only
+  // after the intro reveal has started so it never competes with the fonts,
+  // CSS and first paint for bandwidth on a phone. The CSS fallback below is
+  // pixel-compatible with the canvas, so there is no layout or visual jump:
+  // the canvas fades in behind content that is already on screen.
+  const [canvasEligible, setCanvasEligible] = useState(false);
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ['start start', 'end end'],
@@ -39,6 +45,21 @@ export function Hero({
   const smooth = useSpring(scrollYProgress, { stiffness: 150, damping: 28, restDelta: 0.001 });
 
   useEffect(() => smooth.on('change', (v) => (scrollProgressRef.current = v)), [smooth]);
+
+  useEffect(() => {
+    if (!ready) return;
+    // Respect an explicit data-saver preference: the CSS fallback stays.
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return;
+    const delay = isMobile ? 260 : 0;
+    if (delay === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setCanvasEligible(true);
+      return;
+    }
+    const id = window.setTimeout(() => setCanvasEligible(true), delay);
+    return () => window.clearTimeout(id);
+  }, [ready, isMobile]);
 
   const scale = useTransform(smooth, [0, 1], [1, 0.915]);
   const rotateX = useTransform(smooth, [0, 1], [0, 9.5]);
@@ -88,7 +109,7 @@ export function Hero({
             aria-hidden="true"
             className="bg-grid-lines pointer-events-none absolute inset-0 -z-10 opacity-40 [mask-image:radial-gradient(70%_60%_at_50%_35%,black,transparent)]"
           />
-          {webglOk === false ? (
+          {webglOk === false || !canvasEligible ? (
             <HeroFallback />
           ) : (
             <Suspense fallback={<HeroFallback />}>

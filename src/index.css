@@ -21,6 +21,11 @@ html {
   background-color: #07060b;
   color: #ffffff;
   color-scheme: dark;
+  /* The intro, the mobile menu and every dialog toggle `body { overflow: hidden }`.
+     Without a reserved gutter that removes the scrollbar and shifts the whole
+     page sideways — a pure Cumulative Layout Shift. Reserving the gutter costs
+     nothing visually and makes those toggles shift-free. */
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -116,6 +121,26 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   position: fixed;
   inset: 0;
+}
+
+/* Join section backdrop — responsive delivery, identical crop.
+   Browsers that do not understand `image-set()` keep the plain `url()` above. */
+.join-portal-bg {
+  background-image: url('/images/join-portal-640.webp');
+  background-image: image-set(
+    url('/images/join-portal-640.avif') type('image/avif'),
+    url('/images/join-portal-640.webp') type('image/webp')
+  );
+}
+
+@media (min-width: 900px) {
+  .join-portal-bg {
+    background-image: url('/images/join-portal-1280.webp');
+    background-image: image-set(
+      url('/images/join-portal-1280.avif') type('image/avif'),
+      url('/images/join-portal-1280.webp') type('image/webp')
+    );
+  }
 }
 
 @keyframes pulse-slow {

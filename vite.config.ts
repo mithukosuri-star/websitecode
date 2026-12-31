@@ -79,7 +79,10 @@ export default defineConfig(async ({ mode, command }) => {
           'assets/index-*.css',
           'assets/vendor-react-*.js',
           'assets/vendor-motion-*.js',
-          'assets/vendor-supabase-*.js',
+          // NOTE: vendor-supabase is intentionally NOT precached. Since the
+          // Supabase client moved behind a lazy import it is no longer part of
+          // the app shell, and precaching it would push ~59 kB gzip onto every
+          // first visit (and every SW update) for nothing.
         ],
         // No runtime caching whatsoever: Supabase (public views, admin data,
         // auth, RPCs) must never be cached by the service worker — those

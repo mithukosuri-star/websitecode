@@ -8,11 +8,29 @@ import {
   useReducedMotion,
   type Transition,
 } from "framer-motion"
-import { type ClassValue, clsx } from "clsx"
-import { twMerge } from "tailwind-merge"
+/**
+ * Local class joiner.
+ *
+ * This file used to pull in `clsx` + `tailwind-merge` (~30 kB raw / ~9 kB gzip)
+ * purely for class merging, which meant every visitor downloading a
+ * Tailwind-conflict resolver for one decorative component. The component only
+ * composes static class lists (optionally plus a caller `className`), so a
+ * plain join produces identical output and keeps both libraries out of the
+ * public bundle.
+ */
+type ClassValue = string | number | null | false | undefined | ReadonlyArray<ClassValue>
 
 function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
+  const out: string[] = []
+  const walk = (value: ClassValue) => {
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item as ClassValue)
+    } else if (value) {
+      out.push(String(value))
+    }
+  }
+  for (const input of inputs) walk(input)
+  return out.join(" ")
 }
 
 /* =============================================================================
@@ -117,6 +135,18 @@ const STAR_COUNT_MAX = 300
 const STAR_COUNT_BG_MAX = 450
 const STAR_COUNT_DEFAULT = 220
 const STAR_COUNT_BG_DEFAULT = 280
+
+/**
+ * Low-power (touch-first / narrow viewport) budget.
+ *
+ * The field is animated by writing `opacity` + `transform` on every star every
+ * frame. On desktop that is affordable; on a mid-range phone it is a constant
+ * per-frame cost behind the *entire* page (this component is fixed-position and
+ * never scrolls away). Fewer stars, fewer compositor layers and a ~22 fps write
+ * cadence keep the same twinkling night-sky look at a fraction of the cost.
+ */
+const LOW_POWER_STAR_COUNT = 110
+const LOW_POWER_FRAME_MS = 45
 
 const NEAR_RADIUS = 0.14
 const HOVER_RADIUS = 0.028
@@ -226,9 +256,26 @@ function GitHubSky({
   const maxCount = isBackground ? STAR_COUNT_BG_MAX : STAR_COUNT_MAX
   const count = clampRange(Math.round(starCount ?? defaultCount), STAR_COUNT_MIN, maxCount)
 
+  // Touch-first or narrow viewports get the low-power star budget. This is
+  // evaluated once on mount: it only decides how many stars to *generate* and
+  // how often to write styles, never what the sky looks like structurally.
+  const [lowPower] = React.useState(() => {
+    if (typeof window === "undefined") return false
+    try {
+      return (
+        window.matchMedia("(pointer: coarse)").matches ||
+        window.matchMedia("(max-width: 900px)").matches
+      )
+    } catch {
+      return false
+    }
+  })
+
+  const effectiveCount = lowPower ? Math.min(count, LOW_POWER_STAR_COUNT) : count
+
   const { stars, realStar } = React.useMemo(
-    () => generateStars(count, seed),
-    [count, seed]
+    () => generateStars(effectiveCount, seed),
+    [effectiveCount, seed]
   )
 
   const cardRef = React.useRef<HTMLDivElement>(null)
@@ -308,7 +355,7 @@ function GitHubSky({
   // In background mode, listen to window pointer events so pointer-events-none
   // never blocks page interactions while keeping full-viewport star parallax alive.
   React.useEffect(() => {
-    if (!isBackground || reduceMotion) return
+    if (!isBackground || reduceMotion || lowPower) return
 
     const handleWinMove = (e: PointerEvent) => {
       cardSizeRef.current = {
@@ -332,7 +379,7 @@ function GitHubSky({
       window.removeEventListener("pointermove", handleWinMove)
       document.removeEventListener("mouseleave", handleWinLeave)
     }
-  }, [isBackground, reduceMotion])
+  }, [isBackground, reduceMotion, lowPower])
 
   const setPhaseSafe = React.useCallback((next: Phase) => {
     if (phaseRef.current === next) return
@@ -344,6 +391,7 @@ function GitHubSky({
     if (reduceMotion) return
     let raf = 0
     let last = performance.now()
+    let lastPaint = 0
     let cancelled = false
     let nextMeteorAt = last + 1500 + Math.random() * 1800
 
@@ -375,6 +423,14 @@ function GitHubSky({
 
     const tick = (now: number) => {
       if (cancelled) return
+      // Low-power devices: paint the sky at ~22 fps instead of 60. The rAF
+      // callback itself stays cheap (one comparison) and the scene is a slow
+      // twinkle, so the reduced cadence is not perceptible.
+      if (lowPower && now - lastPaint < LOW_POWER_FRAME_MS) {
+        raf = requestAnimationFrame(tick)
+        return
+      }
+      lastPaint = now
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
 
@@ -556,7 +612,7 @@ function GitHubSky({
       cancelled = true
       cancelAnimationFrame(raf)
     }
-  }, [stars, realStar, reduceMotion, setPhaseSafe, isBackground, enableShootingStars])
+  }, [stars, realStar, reduceMotion, setPhaseSafe, isBackground, enableShootingStars, lowPower])
 
   const onPointerMove = React.useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     const card = cardRef.current
@@ -683,7 +739,11 @@ function GitHubSky({
               ref={(el) => {
                 starElsRef.current[i] = el
               }}
-              className="absolute rounded-full bg-white will-change-transform"
+              className={
+                lowPower
+                  ? "absolute rounded-full bg-white"
+                  : "absolute rounded-full bg-white will-change-transform"
+              }
               style={{
                 left: `${star.x * 100}%`,
                 top: `${star.y * 100}%`,

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { isSupabaseConfigured, mediaUrl } from './supabase';
+// NOTE: only the *config* module is imported eagerly here. `./publicApi` pulls
+// in @supabase/supabase-js (~59 kB gzip), so it is imported lazily on mount —
+// the homepage must never wait for the Supabase client to paint.
+import { isSupabaseConfigured, mediaUrl } from './supabaseConfig';
 import type { ClubEvent } from '../admin/lib/types';
 import { parseGoogleFormInput } from './googleForms';
-import { fetchPublicEvents } from './publicApi';
 import { safeImageUrl } from './safeUrl';
 
 export interface PublicEventItem {
@@ -92,6 +94,7 @@ export function usePublicEvents(): PublicEventsState {
 
     const load = async () => {
       try {
+        const { fetchPublicEvents } = await import('./publicApi');
         const { data, error } = await fetchPublicEvents();
         if (cancelled) return;
         setNow(Date.now());
@@ -117,6 +120,7 @@ export function usePublicEvents(): PublicEventsState {
   const load = useCallback(async () => {
     if (!isSupabaseConfigured) return;
     try {
+      const { fetchPublicEvents } = await import('./publicApi');
       const { data, error } = await fetchPublicEvents();
       setNow(Date.now());
       if (!error) setLiveRows(data);

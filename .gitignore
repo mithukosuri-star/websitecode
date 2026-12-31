@@ -28,3 +28,7 @@ dist-ssr
 .env
 .env.local
 *.tmp
+
+# Local performance audit snapshots (npm run perf:audit)
+.perf/
+.tmp-perf/

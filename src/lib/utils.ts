@@ -38,6 +38,27 @@ export function useIsMobile(breakpoint = 768): boolean {
   return mobile;
 }
 
+/**
+ * True on touch-first devices (phones, tablets). Used to drop effects whose cost
+ * is invisible-but-real on mobile: animated CSS filters, per-star compositor
+ * layers, 60 fps WebGL, and similar.
+ */
+export function useCoarsePointer(): boolean {
+  const [coarse, setCoarse] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(pointer: coarse)');
+    // Synchronize with the browser or reset transient UI state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCoarse(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setCoarse(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return coarse;
+}
+
 export function useWebGLAvailable(): boolean | null {
   const [available, setAvailable] = useState<boolean | null>(null);
 

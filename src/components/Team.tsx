@@ -362,6 +362,8 @@ export function Team() {
                 key={n.id}
                 src={n.photoUrl}
                 alt=""
+                decoding="async"
+                fetchPriority="low"
                 onError={() => markPhotoFailed(n.photoUrl!)}
               />
             ) : null
