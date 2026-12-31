@@ -11,8 +11,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { publicFormError } from '../lib/supabase';
-import { submitEventRegistration } from '../lib/publicApi';
+import { publicFormError } from '../lib/supabaseConfig';
 import TurnstileWidget from './ui/TurnstileWidget';
 import { parseGoogleFormInput } from '../lib/googleForms';
 import type { PublicEventItem } from '../lib/publicEvents';
@@ -278,6 +277,7 @@ export function EventBuiltInRegistrationModal({
 
     setSubmitting(true);
     try {
+      const { submitEventRegistration } = await import('../lib/publicApi');
       const { error: insertErr } = await submitEventRegistration({
         eventId: event.id,
         name: trimmedName,

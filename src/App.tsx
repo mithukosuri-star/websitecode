@@ -14,7 +14,7 @@ import { Join } from './components/Join';
 import { TerminalSection } from './components/TerminalSection';
 import { Contact } from './components/Contact';
 import { Footer } from './components/Footer';
-import { JoinClubModal } from './components/JoinClubModal';
+import { LazyJoinClubModal } from './components/LazyJoinClubModal';
 import { InstallAppButton } from './components/InstallAppButton';
 import { GitHubSky } from '@/components/ui/git-hub-sky';
 import { usePublicEvents } from './lib/publicEvents';
@@ -34,15 +34,21 @@ const MemoJoin = memo(Join);
 const MemoTerminalSection = memo(TerminalSection);
 const MemoContact = memo(Contact);
 const MemoFooter = memo(Footer);
-const MemoJoinClubModal = memo(JoinClubModal);
 const MemoInstallAppButton = memo(InstallAppButton);
 const MemoGitHubSky = memo(GitHubSky);
 
 function App() {
+  // `ready` gates the hero reveal; `preloaderDone` keeps the exit animation
+  // mounted until the shutters have actually left the screen.
   const [ready, setReady] = useState(false);
+  const [preloaderDone, setPreloaderDone] = useState(false);
   const [active, setActive] = useState<string>('home');
   const eventsState = usePublicEvents();
-  const completeLoading = useCallback(() => setReady(true), []);
+  const revealContent = useCallback(() => setReady(true), []);
+  const completeLoading = useCallback(() => {
+    setReady(true);
+    setPreloaderDone(true);
+  }, []);
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, { stiffness: 140, damping: 26, restDelta: 0.001 });
 
@@ -69,7 +75,9 @@ function App() {
     <div className="noise relative min-h-screen bg-ink text-white">
       <MemoGitHubSky variant="background" starCount={300} seed={42} />
 
-      {!ready && <MemoPreloader onComplete={completeLoading} />}
+      {!preloaderDone && (
+        <MemoPreloader onReveal={revealContent} onComplete={completeLoading} />
+      )}
 
       <motion.div
         style={{ scaleX: smoothProgress }}
@@ -129,7 +137,7 @@ function App() {
       </main>
 
       <MemoFooter />
-      <MemoJoinClubModal />
+      <LazyJoinClubModal />
     </div>
   );
 }

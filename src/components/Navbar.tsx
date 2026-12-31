@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, Command, Menu, X } from 'lucide-react';
 import { CLUB, NAV_LINKS } from '../data/clubData';
 import { EASE_OUT_EXPO } from '../lib/utils';
 import { openJoinClubModal } from '../lib/joinModal';
 import { Magnetic } from './ui/Magnetic';
-import { CommandPalette } from './ui/CommandPalette';
+// ⌘K palette: ~14 kB of markup/logic that nobody needs before they ask for it.
+const CommandPalette = lazy(() =>
+  import('./ui/CommandPalette').then((m) => ({ default: m.CommandPalette }))
+);
 
 /**
  * Navigation — reference: Watermelon UI `navigation-1` / `navigation-2` blocks
@@ -17,7 +20,15 @@ export function Navbar({ active }: { active: string }) {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  // Stays true after the first open so the palette's exit animation can finish
+  // (and so the lazy chunk is only fetched once).
+  const [paletteMounted, setPaletteMounted] = useState(false);
   const isJoinActive = active === 'join';
+
+  const openPalette = useCallback(() => {
+    setPaletteMounted(true);
+    setPaletteOpen(true);
+  }, []);
 
   useEffect(() => {
     let frame = 0;
@@ -52,15 +63,16 @@ export function Navbar({ active }: { active: string }) {
 
       if (isMeta && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setPaletteMounted(true);
         setPaletteOpen((prev) => !prev);
       } else if (e.key === '/' && !typingInField && !paletteOpen) {
         e.preventDefault();
-        setPaletteOpen(true);
+        openPalette();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [paletteOpen]);
+  }, [paletteOpen, openPalette]);
 
   return (
     <>
@@ -117,7 +129,7 @@ export function Navbar({ active }: { active: string }) {
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setPaletteOpen(true)}
+              onClick={openPalette}
               aria-label="Open command palette (Cmd+K)"
               className="hidden cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-2 font-mono-tech text-[11px] tracking-[0.1em] text-white/55 backdrop-blur-md transition-colors hover:border-violet/50 hover:text-white sm:inline-flex"
             >
@@ -196,7 +208,7 @@ export function Navbar({ active }: { active: string }) {
                   type="button"
                   onClick={() => {
                     setMenuOpen(false);
-                    setPaletteOpen(true);
+                    openPalette();
                   }}
                   className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-6 py-3.5 text-sm font-medium text-white backdrop-blur-md"
                 >
@@ -223,7 +235,11 @@ export function Navbar({ active }: { active: string }) {
         )}
       </AnimatePresence>
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      {(paletteOpen || paletteMounted) && (
+        <Suspense fallback={null}>
+          <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+        </Suspense>
+      )}
     </>
   );
 }

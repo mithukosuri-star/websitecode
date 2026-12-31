@@ -271,7 +271,7 @@ export function DomainCanvas({
     }
 
     const coarse = window.matchMedia('(pointer: coarse)').matches;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.25 : 2));
     renderer.setClearColor(0x000000, 0);
 
     const canvas = renderer.domElement;
@@ -378,9 +378,19 @@ export function DomainCanvas({
       renderer.render(scene, camera);
     };
 
-    const loop = () => {
+    // Touch devices: ~30 fps. The particle morph is slow enough that the
+    // reduced cadence is not perceptible, and it halves GPU cost.
+    const minFrameMs = coarse ? 1000 / 30 : 0;
+    let lastFrameAt = 0;
+
+    const loop = (now = 0) => {
       rafId = 0;
       if (!isActive || document.hidden) return;
+      if (minFrameMs && now - lastFrameAt < minFrameMs) {
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+      lastFrameAt = now;
       renderFrame();
       rafId = requestAnimationFrame(loop);
     };

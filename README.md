@@ -25,6 +25,16 @@ npm run build            # tsc -b && vite build && verify-bundle
 
 CI runs lint, unit tests, build, bundle verification, negative secret/allowlist build tests, and `npm audit --audit-level=high`. See [supabase/README.md](supabase/README.md) for migrations, security boundaries, Edge Function secrets, Auth settings, integration tests and deployment precautions.
 
+### Performance budget
+
+```sh
+npm run build && npm run perf:audit     # eager JS/CSS, lazy chunks, image payload
+PERF_AUDIT_WRITE=.perf/baseline.json npm run perf:audit   # snapshot for later diffs
+npm run perf:audit -- --baseline .perf/baseline.json      # compare against a snapshot
+```
+
+`scripts/perf-audit.mjs` measures what can be measured deterministically from `dist/` (eager bytes as gzip/brotli, lazy chunk sizes, image payload) and fails the run if the eager JS+CSS budget (240 kB gzip) is exceeded. It is a budget guard, not a Lighthouse replacement — see [PERFORMANCE_AUDIT.md](PERFORMANCE_AUDIT.md) for the full audit and which metrics still have to be measured on a real device.
+
 ## Security boundary at a glance
 
 - **Public reads** use three `security_barrier` views (`public_events`, `public_projects`, `public_members`) via an anonymous client that never persists sessions (`src/lib/supabase.ts`). Anonymous callers have **zero grants** on base tables. Member `bio` is public; member `email` and `phone` are **admin-only**.

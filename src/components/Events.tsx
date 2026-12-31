@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
 import {
   ArrowUpRight,
@@ -15,7 +15,14 @@ import { HALL_OF_FAME } from '../data/clubData';
 import { parseGoogleFormInput } from '../lib/googleForms';
 import type { PublicEventItem, PublicEventsState } from '../lib/publicEvents';
 import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
-import { EventBuiltInRegistrationModal, EventGoogleFormModal } from './EventFormModal';
+// Registration dialogs (Google Form + built-in) are only needed after a click,
+// so they are split out of the initial bundle.
+const EventGoogleFormModal = lazy(() =>
+  import('./EventFormModal').then((m) => ({ default: m.EventGoogleFormModal }))
+);
+const EventBuiltInRegistrationModal = lazy(() =>
+  import('./EventFormModal').then((m) => ({ default: m.EventBuiltInRegistrationModal }))
+);
 import { openJoinClubModal } from '../lib/joinModal';
 import { Eyebrow, Reveal, StaggerCard, WordReveal } from './ui/Reveal';
 import { FluidTabs } from './ui/WatermelonPrimitives';
@@ -112,7 +119,20 @@ export function Events({ eventsState }: { eventsState: PublicEventsState }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [kindFilter, setKindFilter] = useState<string>('All');
   const [googleFormEvent, setGoogleFormEvent] = useState<PublicEventItem | null>(null);
+  // The registration dialogs are code-split. `modalsMounted` flips on the first
+  // open request and stays true afterwards, so close transitions still animate
+  // and the chunk is only ever fetched once.
+  const [modalsMounted, setModalsMounted] = useState(false);
   const [builtInRegEvent, setBuiltInRegEvent] = useState<PublicEventItem | null>(null);
+
+  const openGoogleFormModal = useCallback((ev: PublicEventItem | null) => {
+    if (ev) setModalsMounted(true);
+    setGoogleFormEvent(ev);
+  }, []);
+  const openBuiltInModal = useCallback((ev: PublicEventItem | null) => {
+    if (ev) setModalsMounted(true);
+    setBuiltInRegEvent(ev);
+  }, []);
 
   const kindTabs = useMemo(() => {
     const distinctKinds: string[] = [];
@@ -161,12 +181,12 @@ export function Events({ eventsState }: { eventsState: PublicEventsState }) {
     document.getElementById('events')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
     queueMicrotask(() => {
       if (match.googleFormUrl) {
-        setGoogleFormEvent(match);
+        openGoogleFormModal(match);
       } else if (match.source === 'live') {
-        setBuiltInRegEvent(match);
+        openBuiltInModal(match);
       }
     });
-  }, [events, reduced]);
+  }, [events, reduced, openGoogleFormModal, openBuiltInModal]);
 
   // Listen for custom open-event-form triggers (e.g. from Hero banner).
   useEffect(() => {
@@ -177,17 +197,17 @@ export function Events({ eventsState }: { eventsState: PublicEventsState }) {
       if (match.googleFormUrl) {
         const info = parseGoogleFormInput(match.googleFormUrl);
         if (info.embedUrl) {
-          setGoogleFormEvent(match);
+          openGoogleFormModal(match);
         } else if (info.externalUrl) {
           window.open(info.externalUrl, '_blank', 'noopener,noreferrer');
         }
       } else if (match.source === 'live') {
-        setBuiltInRegEvent(match);
+        openBuiltInModal(match);
       }
     };
     window.addEventListener('coders:open-event-form', handler);
     return () => window.removeEventListener('coders:open-event-form', handler);
-  }, [events]);
+  }, [events, openGoogleFormModal, openBuiltInModal]);
 
   const toggleExpand = (id: string) => {
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -330,8 +350,8 @@ export function Events({ eventsState }: { eventsState: PublicEventsState }) {
                         <EventRegistrationActions
                           event={currentEvent}
                           compact
-                          onOpenGoogleForm={setGoogleFormEvent}
-                          onOpenBuiltIn={setBuiltInRegEvent}
+                          onOpenGoogleForm={openGoogleFormModal}
+                          onOpenBuiltIn={openBuiltInModal}
                         />
                       </div>
                     )}
@@ -518,8 +538,8 @@ export function Events({ eventsState }: { eventsState: PublicEventsState }) {
                       <div className="mt-5">
                         <EventRegistrationActions
                           event={ev}
-                          onOpenGoogleForm={setGoogleFormEvent}
-                          onOpenBuiltIn={setBuiltInRegEvent}
+                          onOpenGoogleForm={openGoogleFormModal}
+                          onOpenBuiltIn={openBuiltInModal}
                         />
                       </div>
                     )}
@@ -620,11 +640,15 @@ export function Events({ eventsState }: { eventsState: PublicEventsState }) {
         </div>
       </div>
 
-      <EventGoogleFormModal event={googleFormEvent} onClose={() => setGoogleFormEvent(null)} />
-      <EventBuiltInRegistrationModal
-        event={builtInRegEvent}
-        onClose={() => setBuiltInRegEvent(null)}
-      />
+      {modalsMounted && (
+        <Suspense fallback={null}>
+          <EventGoogleFormModal event={googleFormEvent} onClose={() => openGoogleFormModal(null)} />
+          <EventBuiltInRegistrationModal
+            event={builtInRegEvent}
+            onClose={() => openBuiltInModal(null)}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

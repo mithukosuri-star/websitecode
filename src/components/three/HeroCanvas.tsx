@@ -38,7 +38,10 @@ export function HeroCanvas({ className = '', scrollProgressRef }: HeroCanvasProp
     }
 
     const coarse = window.matchMedia('(pointer: coarse)').matches;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 1.85));
+    // Phones: fewer device pixels per CSS pixel is the single biggest GPU win
+    // for a full-screen fragment-heavy scene. 1.25 is still above 1:1 on a
+    // 2x/3x screen, so the object keeps its crisp silhouette.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.25 : 1.85));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     renderer.setClearColor(0x000000, 0);
@@ -370,9 +373,20 @@ export function HeroCanvas({ className = '', scrollProgressRef }: HeroCanvasProp
       renderer.render(scene, camera);
     };
 
-    const loop = () => {
+    // Touch devices render the scene at ~30 fps: a slow orbiting object does
+    // not need 60 fps, and halving the frame count halves GPU/battery load
+    // while leaving scroll and touch handling with more main-thread headroom.
+    const minFrameMs = coarse ? 1000 / 30 : 0;
+    let lastFrameAt = 0;
+
+    const loop = (now = 0) => {
       rafId = 0;
       if (!isActive || document.hidden) return;
+      if (minFrameMs && now - lastFrameAt < minFrameMs) {
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+      lastFrameAt = now;
       renderFrame();
       rafId = requestAnimationFrame(loop);
     };

@@ -440,7 +440,7 @@ export const LEADERSHIP: TeamPerson[] = [
     name: 'Surojit Roy',
     role: 'Vice President',
     group: 'Leadership',
-    photo: '/team/surojit-roy.jpg',
+    photo: '/team/surojit-roy.webp',
   },
   {
     name: 'Abhishek Kumar Singh',
@@ -455,7 +455,7 @@ export const DOMAIN_LEADS: TeamPerson[] = [
     name: 'Bithika Purkait',
     role: 'Designer & Editor Lead',
     group: 'Domain leads',
-    photo: '/team/bithika-purkait.jpg',
+    photo: '/team/bithika-purkait.webp',
   },
   {
     name: 'Kuntal Mondal',
@@ -467,7 +467,7 @@ export const DOMAIN_LEADS: TeamPerson[] = [
     name: 'Rishu Raj',
     role: 'Photo & Videography Lead',
     group: 'Domain leads',
-    photo: '/team/rishu-raj.jpg',
+    photo: '/team/rishu-raj.webp',
   },
 ];
 
@@ -538,7 +538,7 @@ export const CONSTELLATION_NODES: ConstellationNode[] = [
     radius: 5.5,
     connectTo: ['akash', 'abhishek', 'div-tech', 'div-mgmt', 'munshi'],
     detail: 'Operations, mentorship circles & campus execution',
-    photo: '/team/surojit-roy.jpg',
+    photo: '/team/surojit-roy.webp',
   },
   {
     id: 'abhishek',
@@ -562,7 +562,7 @@ export const CONSTELLATION_NODES: ConstellationNode[] = [
     radius: 5,
     connectTo: ['akash', 'div-design', 'kuntal'],
     detail: 'Visual systems, motion & JU Doubleslash Top 10 finalist',
-    photo: '/team/bithika-purkait.jpg',
+    photo: '/team/bithika-purkait.webp',
   },
   {
     id: 'kuntal',
@@ -586,7 +586,7 @@ export const CONSTELLATION_NODES: ConstellationNode[] = [
     radius: 5,
     connectTo: ['akash', 'kuntal', 'div-photo'],
     detail: 'Event cinematography, visual archive & media production',
-    photo: '/team/rishu-raj.jpg',
+    photo: '/team/rishu-raj.webp',
   },
   {
     id: 'munshi',

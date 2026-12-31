@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, CheckCircle2, Sparkles, X } from 'lucide-react';
 import { CLUB } from '../data/clubData';
-import { isSupabaseConfigured, publicFormError } from '../lib/supabase';
-import { submitJoinApplication } from '../lib/publicApi';
+import { isSupabaseConfigured, publicFormError } from '../lib/supabaseConfig';
 import TurnstileWidget from './ui/TurnstileWidget';
 import { JOIN_MODAL_EVENT, type OpenJoinModalPayload } from '../lib/joinModal';
 import { EASE_OUT_EXPO, usePrefersReducedMotion } from '../lib/utils';
@@ -25,7 +24,12 @@ const DOMAIN_CHOICES = [
   'Open Source',
 ];
 
-export function JoinClubModal() {
+export interface JoinModalRequest {
+  payload?: OpenJoinModalPayload;
+  nonce: number;
+}
+
+export function JoinClubModal({ initialRequest }: { initialRequest?: JoinModalRequest }) {
   const [open, setOpen] = useState(false);
   const dialogRef = useDialogFocus(open);
   const [name, setName] = useState('');
@@ -58,24 +62,36 @@ export function JoinClubModal() {
     }
   }
 
+  const applyRequest = useCallback((payload: OpenJoinModalPayload | undefined) => {
+    setSubmitted(false);
+    setError(null);
+    dartSentRef.current = false;
+    if (payload?.archetype) setArchetype(payload.archetype.slice(0, 80));
+    if (payload?.domain) {
+      const domain = payload.domain;
+      const matched = DOMAIN_CHOICES.find((d) =>
+        d.toLowerCase().includes(domain.toLowerCase().split(' ')[0])
+      );
+      if (matched) setDomain(matched);
+    }
+    setOpen(true);
+  }, []);
+
   useEffect(() => {
     const handler = (e: Event) => {
-      const payload = (e as CustomEvent<OpenJoinModalPayload | undefined>).detail;
-      setSubmitted(false);
-      setError(null);
-      dartSentRef.current = false;
-      if (payload?.archetype) setArchetype(payload.archetype.slice(0, 80));
-      if (payload?.domain) {
-        const matched = DOMAIN_CHOICES.find((d) =>
-          d.toLowerCase().includes(payload.domain!.toLowerCase().split(' ')[0])
-        );
-        if (matched) setDomain(matched);
-      }
-      setOpen(true);
+      applyRequest((e as CustomEvent<OpenJoinModalPayload | undefined>).detail);
     };
     window.addEventListener(JOIN_MODAL_EVENT, handler);
     return () => window.removeEventListener(JOIN_MODAL_EVENT, handler);
-  }, []);
+  }, [applyRequest]);
+
+  // First open arrives as a prop: the modal is code-split, so the click that
+  // opened it happened before this component existed to hear the event.
+  useEffect(() => {
+    if (!initialRequest) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    applyRequest(initialRequest.payload);
+  }, [initialRequest, applyRequest]);
 
   useEffect(() => {
     if (!open) return;
@@ -119,6 +135,7 @@ export function JoinClubModal() {
 
     setSubmitting(true);
     try {
+      const { submitJoinApplication } = await import('../lib/publicApi');
       const { error: insertErr } = await submitJoinApplication({
         name: trimmedName,
         email: trimmedEmail,
